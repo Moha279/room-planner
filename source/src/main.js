@@ -506,17 +506,46 @@ const plans = (() => { const l = store.get('plans').list; return Array.isArray(l
 if (mem.gift && !store.get('gifted')[mem.gift.name]) { if (!plans.some(p => p.name === mem.gift.name)) plans.push(mem.gift); if (store.set('plans', { list: plans })) store.set('gifted', { [mem.gift.name]: true }); }
 const planOf = p => restore({ ...p.mine, away: [...(p.mine.away || []), ...added.map(a => a.id).filter(o => !p.has?.includes(o))] }, hung()).mine;
 const PAINT = { sofa: '#2f6b6d', bed: '#fff', wardrobe: '#727a7e', white: '#fff', fridge: '#aab4b6', desk: '#fff', chair: '#9e5a46', corner: '#23282b', hamper: '#fff', rug: '#e5dfd2', mat: '#dfe5e6', rail: '#8b979b' }, footprint = (id, p) => A.cornersOf(A.rectOf(items[id].size, p)).map(q => q.map(v => (v * 100).toFixed(1)).join()).join(' ');
+const safeHex = (c, d) => (typeof c === 'string' && /^#[0-9a-f]{3,6}$/i.test(c) ? c : d);
+const safeDataImg = s => (typeof s === 'string' && /^data:image\/(png|webp|jpeg);base64,[\w+/=]+$/.test(s) ? s : '');
+const svgEl = (tag, attrs) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); return el; };
 function mini(p) { // a small floor plan, window at the top
   const m = planOf(p), ids = floor().filter(id => !m.away?.includes(id)).sort((a, b) => !!items[b].flat - !!items[a].flat);
-  return `<svg class="mini" viewBox="-4 -4 ${W * 100 + 8} ${L * 100 + 8}" aria-hidden="true"><rect width="${W * 100}" height="${L * 100}" fill="#f1dfc4" stroke="#12323d" stroke-width="8"/><path d="M${WIN.x1 * 100} 0H${WIN.x2 * 100}" stroke="#7fb4c4" stroke-width="12"/>${ids.map(id => `<polygon points="${footprint(id, m[id] || LAYOUT[id].home)}" fill="${recordOf(id)?.color || PAINT[id] || '#c98a4a'}" stroke="#12323d" stroke-width="3"/>`).join('')}</svg>`;
+  const svg = svgEl('svg', { class: 'mini', viewBox: `-4 -4 ${W * 100 + 8} ${L * 100 + 8}`, 'aria-hidden': 'true' });
+  svg.append(svgEl('rect', { width: W * 100, height: L * 100, fill: '#f1dfc4', stroke: '#12323d', 'stroke-width': '8' }), svgEl('path', { d: `M${WIN.x1 * 100} 0H${WIN.x2 * 100}`, stroke: '#7fb4c4', 'stroke-width': '12' }));
+  for (const id of ids) svg.append(svgEl('polygon', { points: footprint(id, m[id] || LAYOUT[id].home), fill: safeHex(recordOf(id)?.color || PAINT[id], '#c98a4a'), stroke: '#12323d', 'stroke-width': '3' }));
+  return svg;
 }
 function renderMine() {
-  myTags(); const b = (act, id, text) => `<button class="btn" data-do="${act}" data-id="${id}">${text}</button>`;
-  $('#things').innerHTML = added.map(a => `<li>${a.photos[0] ? `<img src="${a.photos[0].img}" alt="">` : `<span class="dot" style="background:${a.color}"></span>`}<span class="t">${esc(a.name)}<span>${sizeText(a.size, a.type)}${a.price ? `, €${a.price}` : ''}${out(a.id) ? ', not in the room' : ''}</span></span>${out(a.id) ? b('bring', a.id, 'Add to room') : b('edit', a.id, 'Change')}${b('delete', a.id, 'Delete')}</li>`).join('');
+  myTags();
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const btn = (act, id, text) => { const n = el('button', 'btn', text); n.dataset.do = act; n.dataset.id = id; return n; };
+  $('#things').replaceChildren(...added.map(a => {
+    const li = el('li'), imgSrc = a.photos[0] ? safeDataImg(a.photos[0].img) : '';
+    if (imgSrc) { const img = el('img'); img.src = imgSrc; img.alt = ''; li.append(img); }
+    else { const dot = el('span', 'dot'); dot.style.background = safeHex(a.color, '#c98a4a'); li.append(dot); }
+    const t = el('span', 't', a.name);
+    t.append(el('span', '', `${sizeText(a.size, a.type)}${a.price ? `, €${a.price}` : ''}${out(a.id) ? ', not in the room' : ''}`));
+    li.append(t, out(a.id) ? btn('bring', a.id, 'Add to room') : btn('edit', a.id, 'Change'), btn('delete', a.id, 'Delete'));
+    return li;
+  }));
   const cost = added.reduce((n, a) => n + (out(a.id) ? 0 : a.price || 0), 0); $('#total').hidden = !cost; $('#total').textContent = `The new items in the room cost €${Math.round(cost * 100) / 100}.`;
-  const gone = (mine.away || []).filter(id => !recordOf(id)); $('#goneBox').hidden = !gone.length; $('#gone').innerHTML = gone.map(id => `<li><span class="t">${NAMES[id]}<span>${SIZE[id] ? sizeText(SIZE[id], id) : ''}</span></span>${b('bring', id, 'Add to room')}</li>`).join('');
-  $('.pieces').innerHTML = [...Object.keys(BASE), 'picture', ...added.map(a => a.id)].filter(id => !out(id)).map(id => `<li><button data-id="${id}" aria-pressed="${sel === id}">${NAMES[id]}</button></li>`).join('');
-  $('#plans').innerHTML = plans.map((p, i) => `<li>${mini(p)}<span class="t">${esc(p.name)}</span>${b('open', i, 'Open')}${b('forget', i, 'Delete')}</li>`).join('');
+  const gone = (mine.away || []).filter(id => !recordOf(id)); $('#goneBox').hidden = !gone.length;
+  $('#gone').replaceChildren(...gone.map(id => {
+    const li = el('li'), t = el('span', 't', NAMES[id]);
+    t.append(el('span', '', SIZE[id] ? sizeText(SIZE[id], id) : ''));
+    li.append(t, btn('bring', id, 'Add to room'));
+    return li;
+  }));
+  $('.pieces').replaceChildren(...[...Object.keys(BASE), 'picture', ...added.map(a => a.id)].filter(id => !out(id)).map(id => {
+    const li = el('li'), b = el('button', '', recordOf(id)?.name ?? NAMES[id]);
+    b.dataset.id = id; b.setAttribute('aria-pressed', String(sel === id)); li.append(b); return li;
+  }));
+  $('#plans').replaceChildren(...plans.map((p, i) => {
+    const li = el('li');
+    li.append(mini(p), el('span', 't', p.name), btn('open', i, 'Open'), btn('forget', i, 'Delete'));
+    return li;
+  }));
 }
 $('#p5').addEventListener('click', e => {
   const { do: act, id } = e.target.dataset; if (!act) return;
