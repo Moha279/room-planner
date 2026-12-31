@@ -1,0 +1,14 @@
+{
+  "name": "room-redesign",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs ../room-redesign.html",
+    "test": "node check.mjs && node check-arrange.mjs && node check-sizes.mjs && node check-added.mjs && node check-ideas.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}

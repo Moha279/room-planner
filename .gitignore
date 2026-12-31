@@ -1,0 +1,17 @@
+# Personal room photos and video (NEVER commit)
+data/
+
+# Dependencies and generated code maps
+**/node_modules/
+**/graphify-out/
+
+# Logs, OS metadata, and editor noise
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary capture frames and scratch artifacts
+_tmp_capture/
+tmp_frames/
+*.tmp

@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none';">
+<title>Sample studio — 3D room planner</title>
+<meta name="description" content="Offline single-file 3D room planner built with Three.js. Move furniture with live clearance gaps, check the way from the door, try layout ideas, add your own items from photos, and walk inside.">
+<meta name="theme-color" content="#1d5263">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sample studio — 3D room planner">
+<meta property="og:description" content="Offline single-file 3D room planner with Day, Evening, and Night lighting, 2D floor plan gaps, way reachability checks, layout ideas, and photo cutout items.">
+<meta property="og:image" content="images/day-overview.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d5263'/%3E%3Crect x='6' y='6' width='20' height='20' rx='2' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3Crect x='9' y='9' width='8' height='6' rx='1' fill='%23f0a92e'/%3E%3Crect x='19' y='13' width='4' height='10' rx='1' fill='%23cfdadd'/%3E%3Cpath d='M10 26a5 5 0 0 1 5-5v5' fill='none' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E">
+<style>
+/* Familjen Grotesk: Copyright 2021 The Familjen Grotesk Project Authors (https://github.com/Familjen-Sthlm/Familjen-Grotesk) — Licensed under SIL Open Font License 1.1 (OFL-1.1, see THIRD_PARTY_NOTICES.md). */
+@font-face{font-family:"Familjen Grotesk";font-weight:400 700;font-display:swap;src:url(data:font/woff2;base64,__FONT__) format("woff2")}
+:root{--ink:#12323d;--soft:#47616a;--petrol:#1d5263;--line:#cfdadd;--paper:#fff;--wash:#eef3f4;--mark:#f0a92e;--sky1:#b9d0d6;--sky2:#e4ecec}
+[data-mode=evening]{--sky1:#8d9cb4;--sky2:#ecc3a0}
+[data-mode=night]{--sky1:#0d1d28;--sky2:#1f3b48}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body.wide{grid-template-columns:minmax(0,1fr)!important}body.wide>:is(header,aside){display:none}
+body{font:400 16px/1.5 "Familjen Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--paper);display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 384px;height:100dvh;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+#stage{user-select:none;-webkit-user-select:none;grid-area:1/1/3/2;position:relative;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));min-width:0}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#view:active{cursor:grabbing}
+header{padding:26px 26px 6px;border-left:1px solid var(--line)}
+h1{font-size:2.125rem;line-height:1.04;letter-spacing:-.025em;font-weight:700;margin:0 0 .5rem;text-wrap:balance}
+header p{margin:0;line-height:1.4;color:var(--soft)}
+#labels{position:absolute;inset:0;pointer-events:none;display:none;font-size:.8125rem;line-height:1.1;font-weight:600}
+#labels.plan{display:block}
+#labels span{position:absolute;left:0;top:0;white-space:nowrap;padding:3px 7px;border-radius:4px;background:#fff;color:var(--ink)}
+#gaps{position:absolute;inset:0;overflow:hidden;pointer-events:none;font-size:.875rem;line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums}#gaps span{position:absolute;left:0;top:0;white-space:nowrap;padding:3px 7px;border-radius:4px;background:var(--mark);color:#2b1c00}
+#labels .dim{background:var(--ink);color:#fff}
+.dock{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:min(760px,calc(100% - 40px));display:grid;grid-template-columns:minmax(0,1fr);gap:12px;background:var(--paper);border-radius:14px;padding:14px 18px 16px}
+.dock>*{min-width:0}
+.opts{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center}
+.opts #more{width:40px;height:40px;border:0}
+.set{position:relative;display:flex;border:0;margin:0;padding:0;gap:2px;background:var(--wash);border-radius:9px;min-width:0}
+.set button,.set label>span{display:block;border:0;background:none;border-radius:9px;padding:8px 10px;font-size:.9375rem;line-height:1.3;color:var(--soft);cursor:pointer;white-space:nowrap}
+.set button:hover,.set label:hover>span{color:var(--ink)}
+.set button[aria-pressed=true],.set input:checked+span{background:var(--petrol);color:#fff}
+.set input{position:absolute;opacity:0;width:1px;height:1px}
+.set input:focus-visible+span{outline:3px solid var(--mark);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#card{position:absolute;right:16px;top:72px;width:min(300px,calc(100% - 32px));background:var(--paper);border-radius:14px;padding:16px 18px;border-top:6px solid var(--mark);max-height:calc(100% - 250px);overflow:auto}
+#card h2{margin:0 36px .4rem 0;font-size:1.25rem;line-height:1.2;letter-spacing:-.01em}
+#card p{margin:0 0 .6rem}
+#card .moved{color:var(--soft);font-size:.9375rem}
+.shots{display:flex;gap:6px;overflow-x:auto}.shots img{height:92px;max-width:none;border-radius:8px;background:var(--wash);object-fit:contain}
+#card .x{position:absolute;right:8px;top:8px;width:40px;height:40px;border:0;background:none;display:grid;place-items:center;border-radius:8px}
+#card .x:hover{background:var(--wash)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:.8rem}
+.btn:disabled{opacity:.45;cursor:default;background:var(--paper);color:var(--petrol)}
+.warn{border-left:4px solid var(--mark);padding-left:10px;font-weight:600}
+#tools{position:absolute;left:16px;right:16px;top:16px;display:flex;gap:8px;align-items:start;pointer-events:none;transition:opacity .15s}
+#tools>*{pointer-events:auto}
+#help{margin-left:auto}
+.icon{flex:none;width:44px;height:44px;border:1.5px solid var(--petrol);border-radius:8px;background:var(--paper);color:var(--petrol);display:grid;place-items:center;padding:0}
+.icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon:hover:not(:disabled){background:var(--petrol);color:#fff}
+.icon:disabled{opacity:.45;cursor:default}
+.btn.main{min-height:44px;padding:9px 16px;font-size:1rem}
+kbd{font:600 .75rem/1 inherit;font-family:inherit;border:1px solid currentColor;border-radius:4px;padding:3px 5px;margin-left:8px;opacity:.75}
+@media (pointer:coarse){kbd,#help{display:none!important}#full{margin-left:auto}}
+.btn.main[aria-pressed=true]{background:var(--mark);border-color:var(--mark);color:#2b1c00}
+#hint{position:absolute;left:50%;top:72px;transform:translateX(-50%);width:max-content;max-width:min(420px,calc(100% - 32px));margin:0;background:var(--ink);color:#fff;border-radius:9px;padding:8px 14px;line-height:1.35;text-align:center;pointer-events:none}
+#bar{display:none;align-items:center;gap:8px;min-height:48px;background:var(--paper);border-radius:10px}
+.moving #bar{display:flex}
+#bar .what{flex:1;min-width:0;line-height:1.3}
+#bar .what p{margin:0;font-size:.9375rem;color:var(--soft)}
+#bar .what p.warn{color:var(--ink)}
+.slim .extra{display:none!important}
+.slim .dock{width:max-content;max-width:calc(100% - 24px);padding:8px;gap:6px}
+.slim.moving .dock{width:min(640px,calc(100% - 24px));padding:8px 8px 8px 14px}
+#more svg{transition:transform .15s}
+.slim #more svg{transform:rotate(180deg)}
+/* while you drag or walk, everything steps aside except the numbers you need */
+.busy #tools,.busy .dock>:not(#bar),.busy #hint{opacity:0;pointer-events:none}
+.busy .dock{background:none}
+.busy #bar{padding:0 14px}
+#spots{display:none}
+.inside #spots{display:flex;justify-self:center}
+#pad{display:none;position:absolute;right:0;bottom:calc(100% + 12px);opacity:.8}
+.inside:not(.typed) #pad{display:grid;grid-template-columns:repeat(3,48px);gap:4px}
+#pad button{width:48px;height:48px;border:0;border-radius:10px;background:var(--paper);color:var(--petrol);display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad button:active{background:var(--petrol);color:#fff}
+#pad svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn{border:1.5px solid var(--petrol);background:var(--paper);color:var(--petrol);border-radius:8px;padding:7px 12px;font-weight:600;font-size:.9375rem}
+.btn:hover{background:var(--petrol);color:#fff}
+aside{position:relative;overflow:auto;padding:0 26px 32px;border-left:1px solid var(--line)}
+[role=tablist]{position:sticky;top:0;background:var(--paper);display:flex;justify-content:space-between;gap:10px;padding-top:8px;margin-bottom:20px;border-bottom:1px solid var(--line);z-index:1}
+[role=tab]{border:0;background:none;padding:10px 0 12px;font-weight:600;color:var(--soft);border-bottom:4px solid transparent;margin-bottom:-1px}
+[role=tab][aria-selected=true]{color:var(--ink);border-color:var(--mark)}
+aside h2{font-size:1.25rem;line-height:1.2;letter-spacing:-.01em;margin:0 0 .5rem}
+aside h2:not(:first-child){margin-top:1.8rem}
+aside p{margin:0 0 .8rem}
+.items{list-style:none;padding:0;margin:0 0 .8rem}
+.items li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.items .t{flex:1 1 9rem;min-width:0;line-height:1.3;overflow-wrap:anywhere}
+.items .t span{display:block;color:var(--soft);font-size:.9375rem}
+.items img{width:44px;height:44px;object-fit:contain}
+#things .t{flex-basis:calc(100% - 54px)}
+#plans .t{flex-basis:4rem}.items .mini{flex:none;width:44px;height:60px}
+.btn[aria-pressed=true]{background:var(--petrol);color:#fff}
+#keys{width:min(900px,calc(100vw - 24px))}#keys section{break-inside:avoid}#keys .two{columns:2 340px;column-gap:32px}#keys h3{margin:0 0 .2rem;padding-top:.6rem;font-size:1rem}#keys dl{margin:0}#keys dl div{display:grid;grid-template-columns:9.5rem 1fr;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}#keys dd{margin:0}#keys kbd{display:inline-block!important;margin:0 4px 0 0;opacity:1;padding:4px 7px}#keys .btn{margin-top:18px}
+.items .dot{width:44px;height:44px;border-radius:8px}
+.items .btn{padding:6px 10px}
+.save{display:flex;gap:8px}
+.save input{flex:1;min-width:0}
+.field{height:44px;border:1.5px solid #7d949c;border-radius:8px;padding:0 10px;background:var(--paper);width:100%}
+dialog{border:0;border-radius:16px;padding:22px;width:min(780px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:var(--ink);overflow:auto}
+dialog::backdrop{background:rgb(9 29 37/.6)}
+dialog h2{margin:0 0 14px;font-size:1.375rem;letter-spacing:-.01em}
+.make{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+#pic{display:block;width:100%;height:260px;border-radius:10px;touch-action:none;cursor:crosshair;background:repeating-conic-gradient(#dfe8ea 0 25%,#fff 0 50%) 0 0/20px 20px}
+.nopic #pic,.nopic .haspic{display:none}
+#empty{display:none;min-height:200px;border:2px dashed #7d949c;border-radius:10px;padding:20px;place-content:center;text-align:center}
+.nopic #empty{display:grid}
+#empty p{margin:0 0 .6rem}
+#strip{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.nopic #strip{display:none}
+#strip button{width:56px;height:56px;padding:0;border:2px solid var(--line);border-radius:9px;background:var(--wash);overflow:hidden;font-size:1.5rem;color:var(--petrol)}
+#strip button[aria-pressed=true]{border-color:var(--mark)}
+#strip img{display:block;width:100%;height:100%;object-fit:cover}
+.make label{display:block;margin-bottom:12px;font-weight:600}
+.make details{border-top:1px solid var(--line);margin:4px 0 14px;padding-top:12px}.make summary{font-weight:600;cursor:pointer;min-height:32px}
+.make details ol{margin:.5rem 0;padding-left:1.2rem}.make textarea.field{height:88px;padding:8px 10px;font:400 .875rem/1.4 ui-monospace,Consolas,monospace;resize:vertical}
+.cols{display:flex;gap:4px 22px;flex-wrap:wrap}.make .cols label{margin:0;display:flex;align-items:center;gap:8px;font-weight:400}
+.make label .field{font-weight:400;margin-top:3px}
+.make .check{display:flex;gap:9px;font-weight:400;margin:12px 0 6px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.make input[type=range]{width:100%;accent-color:var(--petrol)}
+.make .note{margin:.4rem 0}
+.over::after{content:"Drop the photos to add the item";position:fixed;inset:14px;z-index:9;display:grid;place-items:center;border:4px dashed var(--mark);border-radius:16px;background:rgb(18 50 61/.82);color:#fff;font-size:1.6rem;font-weight:700;text-align:center;pointer-events:none}
+#sheet{display:none}
+@media print{body{display:block;height:auto;overflow:visible}body>:not(#sheet){display:none!important}#sheet{display:block}#sheet svg{display:block;width:100%;max-height:17cm}#sheet table{width:100%;border-collapse:collapse;font-size:11pt}#sheet :is(th,td){text-align:left;border-bottom:1px solid #999;padding:4px 10px 4px 0}}
+.pieces{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:8px}
+.pieces button{border:0;background:var(--wash);border-radius:8px;padding:9px 13px;font-size:.9375rem}
+.pieces button:hover{background:#dde7e9}
+.pieces button[aria-pressed=true]{background:var(--mark);color:#2b1c00}
+#total{font-weight:700;font-size:1.125rem;margin:0 0 .8rem}
+#sizes h3{font-size:1rem;margin:1.2rem 0 .3rem}
+#sizes table{width:100%;border-collapse:collapse}
+#sizes th{text-align:left;font-weight:400;line-height:1.25;padding:4px 8px 4px 0}
+#sizes thead th{font-size:.875rem;color:var(--soft);padding:0}
+#sizes td{width:4.4rem;padding:3px 0 3px 6px}
+#sizes input{width:100%;height:44px;border:1.5px solid #7d949c;border-radius:8px;padding:0 6px;text-align:right;background:var(--paper);appearance:textfield;-moz-appearance:textfield;font-variant-numeric:tabular-nums}
+#sizes input::-webkit-inner-spin-button{display:none}
+#sizes input::placeholder{color:#6b7f86;opacity:1}
+#sizes input:not(:placeholder-shown){font-weight:700;border-color:var(--petrol)}
+#sizes input:invalid{border-color:#b3261e}
+.use{position:sticky;bottom:-32px;background:var(--paper);padding:12px 0;border-top:1px solid var(--line);margin-top:12px}
+#fit:not(:empty){background:var(--wash);border-radius:10px;padding:12px 14px;margin-bottom:1.2rem;scroll-margin-top:80px}
+#fit p{margin:0}#fit p+p{margin-top:.6rem}
+input[type=color]{width:44px;height:40px;border:0;background:none;padding:2px}
+.note{color:var(--soft);font-size:.9375rem}
+.fallback{display:none}
+.no3d .fallback{display:block;position:absolute;left:28px;right:28px;top:45%;max-width:32rem}
+.no3d .dock,.no3d header p{display:none}
+@media (max-width:1180px) and (min-width:900px){body{grid-template-columns:minmax(0,1fr) 330px}header{padding:20px 20px 4px}h1{font-size:1.8rem}aside{padding:0 20px 28px}.opts{justify-content:center}}
+@media (max-width:899px){
+ body{display:block;height:auto;overflow:auto}
+ #stage{height:82svh;min-height:540px}
+ header{border:0;padding:16px 18px 14px}
+ h1{font-size:1.7rem}
+ .dock{bottom:10px;width:calc(100% - 20px);padding:8px 12px 12px;gap:8px}
+ .opts{gap:8px}.set{overflow-x:auto;scrollbar-width:none;max-width:100%}
+ .set button,.set label>span{min-height:44px;display:grid;place-items:center;padding:8px 11px}
+ .pieces button,.btn{min-height:44px}
+ #labels{font-size:.75rem}#labels span{padding:2px 5px}
+.slim .opts{flex-wrap:nowrap;gap:2px}.slim .set button{padding:8px 7px;font-size:.8125rem}#tools .main{white-space:nowrap;padding:9px 11px;font-size:.9375rem}
+ #stage #card{top:auto;bottom:118px;left:10px;right:10px;width:auto;max-height:42%;padding:12px 16px}
+ #stage:has(#card:not([hidden])) .opts{display:none}
+ #tools{left:10px;right:10px;top:10px}#hint{top:64px}.wide #stage{height:100svh}
+ .make{grid-template-columns:minmax(0,1fr);gap:8px}#pic{height:190px}dialog{padding:16px}
+ .use{bottom:0}
+ aside{border:0;overflow:visible;padding:0 18px 32px}
+}
+</style>
+</head>
+<body>
+<header><h1>Sample studio</h1><p>Move the furniture, add your own things, and walk through it.</p></header>
+<main id="stage">
+  <canvas id="view" role="img" aria-label="3D model of your room. Every piece is also listed as a button under My room."></canvas>
+  <div id="labels" aria-hidden="true"></div><div id="gaps" aria-hidden="true"></div>
+  <p class="fallback">Your browser could not start 3D graphics. Turn on hardware acceleration, or open this file in Chrome, Edge or Firefox.</p>
+  <div id="tools"><button class="btn main" id="move" aria-pressed="false" aria-keyshortcuts="M"><span>Move furniture</span><kbd aria-hidden="true">M</kbd></button><button class="btn main" id="undo" hidden disabled>Undo</button><button class="btn main" id="add" aria-keyshortcuts="I">Add item<kbd aria-hidden="true">I</kbd></button><button class="icon" id="help" aria-label="Keys and mouse" title="Keys and mouse (?)" aria-keyshortcuts="?"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.6 2.5c-1 .7-1.6 1.2-1.6 2.5M12 17.6v.1"/></svg></button><button class="icon" id="full" aria-pressed="false" aria-label="Full view, hide the side panel" title="Full view"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button></div>
+  <section id="card" aria-live="polite" hidden></section>
+  <p id="hint" role="status" hidden></p>
+  <div class="dock">
+    <div id="pad" role="group" aria-label="Walk"><button data-k="turnL" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h9a6 6 0 0 1 0 12h-2"/></svg></button><button data-k="go" aria-label="Walk forward"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button data-k="turnR" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M20 9h-9a6 6 0 0 0 0 12h2"/></svg></button><button data-k="left" aria-label="Step left"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><button data-k="back" aria-label="Walk backward"><svg viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button><button data-k="right" aria-label="Step right"><svg viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button></div>
+    <div id="bar"></div>
+    <div id="spots" class="set extra" role="group" aria-label="Stand at"><button data-view="door">Door</button><button data-view="bed">Bed</button><button data-view="desk">Desk</button><button data-view="window">Window</button></div>
+    <div class="opts">
+      <div class="set" role="group" aria-label="Viewpoint"><button data-view="room">Room</button><button data-view="other">Other side</button><button data-view="plan">Floor plan</button><button id="inside" aria-pressed="false">Walk inside</button></div>
+      <fieldset class="set extra"><legend class="vh">Time of day</legend><label><input type="radio" autocomplete="off" name="mode" value="day" checked><span>Day</span></label><label><input type="radio" autocomplete="off" name="mode" value="evening"><span>Evening</span></label><label><input type="radio" autocomplete="off" name="mode" value="night"><span>Night</span></label></fieldset>
+      <button id="more" class="icon" aria-expanded="true" aria-label="More controls" title="More or fewer controls"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+  </div>
+</main>
+<aside>
+  <div role="tablist" aria-label="Side panel"><button role="tab" id="t5" aria-controls="p5" aria-selected="true">My room</button><button role="tab" id="t4" aria-controls="p4" aria-selected="false" tabindex="-1">Sizes</button></div>
+  <section role="tabpanel" id="p5" aria-labelledby="t5">
+    <h2>Try and check</h2>
+    <p>A new idea puts your furniture in another arrangement that fits, with every door free. Undo brings yours back. The fridge and the tall wardrobe stay.</p>
+    <div class="row" style="margin:0"><button class="btn" id="idea" aria-keyshortcuts="L">New idea<kbd aria-hidden="true">L</kbd></button><button class="btn" id="ways" aria-pressed="false" aria-keyshortcuts="C">Check the way<kbd aria-hidden="true">C</kbd></button><button class="btn" id="photo" aria-keyshortcuts="P">Take a photo<kbd aria-hidden="true">P</kbd></button></div>
+    <div id="wayinfo" hidden style="margin-top:.8rem"><p id="waysay" role="status"></p><p class="note">Green is where a person can walk from the door. Orange is free floor you cannot get to.</p></div>
+    <h2>Your own items</h2>
+    <p>Drop one or more photos of an item on this page, or copy a photo and press Ctrl+V. Then type its size and see if it fits.</p>
+    <ul id="things" class="items"></ul>
+    <p id="total" hidden></p>
+    <button class="btn" id="add2">Add an item</button>
+    <div id="goneBox" hidden><h2 style="margin-top:1.8rem">Not in the room</h2><p>These are ready for you. Add one, then drag it where you want it.</p><ul id="gone" class="items"></ul></div>
+    <h2>In the room</h2>
+    <p>Choose one to find it.</p>
+    <ul class="pieces"></ul>
+    <h2>Your layouts</h2>
+    <p>Save the room as it is now, try something else, and come back to it later.</p>
+    <form id="saveplan" class="save"><input class="field" name="n" maxlength="40" required aria-label="Name for this layout" placeholder="Name, for example Sofa by the window"><button class="btn">Save</button></form>
+    <ul id="plans" class="items"></ul>
+    <button class="btn" id="reset">Reset to default layout</button>
+    <h2>Wall colour</h2>
+    <p>Try a painted band on the walls before you buy paint.</p>
+    <fieldset class="set" style="width:max-content;max-width:100%"><legend class="vh">Wall colour</legend><label><input type="radio" autocomplete="off" name="scheme" value="none" checked><span>No paint</span></label><label><input type="radio" autocomplete="off" name="scheme" value="petrol"><span>Petrol</span></label><label><input type="radio" autocomplete="off" name="scheme" value="olive"><span>Olive</span></label><label><input type="radio" autocomplete="off" name="scheme" value="own"><span>My own</span></label></fieldset>
+    <p class="note"><label style="display:flex;align-items:center;gap:8px"><input type="color" id="owncolor" value="#a65f4b"> Choose your own wall colour</label></p>
+    <h2>Keep it</h2>
+    <p>The page saves by itself in this browser. Save a copy as a file for a backup, or to open your room on another device.</p>
+    <div class="row"><button class="btn" id="copy">Save a copy</button><button class="btn" id="print">Print the plan</button></div>
+  </section>
+  <section role="tabpanel" id="p4" aria-labelledby="t4" hidden>
+    <div id="fit" role="status" tabindex="-1"></div>
+    <h2>Type in your real sizes</h2>
+    <p>The grey numbers are the default studio sizes. Measure, then type your own number in the box. Empty a box to use the default again. All sizes are in centimetres.</p>
+    <form id="sizes">
+      <h3>Room</h3>
+      <table><tbody id="roomsizes"></tbody></table>
+      <h3>Furniture</h3>
+      <p class="note">L is along the front, W from front to back, H from the floor to the top. For the bed, the rug and the mat, L is the long side.</p>
+      <table><thead><tr><td></td><th scope="col">L</th><th scope="col">W</th><th scope="col">H</th></tr></thead><tbody id="piecesizes"></tbody></table>
+      <div class="use"><button class="btn main">Use these sizes</button></div>
+    </form>
+    <p class="note">The window, the door and the radiator keep the default studio sizes.</p>
+  </section>
+</aside>
+<dialog id="make" aria-labelledby="maketitle"><form method="dialog" id="makeform" class="nopic">
+  <h2 id="maketitle">Add an item</h2>
+  <div class="make"><div>
+    <canvas id="pic" aria-label="The chosen photo. Drag a rectangle around the item. Click to take its colour."></canvas>
+    <div id="empty"><p><b>Drop photos here</b></p><p>or copy one and press Ctrl+V</p><p><button type="button" class="btn" id="choose">Choose photos</button></p></div>
+    <div id="strip" role="group" aria-label="Photos of this item"></div>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+    <p id="picsay" class="note" role="status"></p>
+    <div class="haspic"><p class="note">Drag a rectangle around the item to crop it. Click on the item to take its colour from there.</p>
+      <label>This photo shows<select class="field" id="side"></select></label><p id="sidehint" class="note"></p>
+      <label class="check"><input type="checkbox" id="cutout"><span>Remove the plain background</span></label>
+      <label id="strengthrow" class="note">How much to remove<input type="range" id="strength" min="6" max="110" value="32"></label>
+      <div class="row"><button type="button" class="btn" id="whole">Whole picture</button><button type="button" class="btn" id="drop">Remove this photo</button></div></div>
+  </div><div>
+    <label>Name<input class="field" id="f-name" maxlength="40" required autocomplete="off"></label>
+    <label>What is it?<select class="field" id="f-type"></select></label>
+    <label id="kindrow">Where does it go?<select class="field" id="f-kind"></select></label>
+    <div class="three"><label>L<input class="field" id="f-l" aria-label="L, length in centimetres" type="number" inputmode="decimal" step="any" min="1" max="400" required></label><label>W<input class="field" id="f-w" aria-label="W, width in centimetres" type="number" inputmode="decimal" step="any" min="1" max="400" required></label><label id="rh">H<input class="field" id="f-h" aria-label="H, height in centimetres" type="number" inputmode="decimal" step="any" min="1" max="260" required></label></div>
+    <p class="note" style="margin-top:0">In centimetres. <span id="lhint"></span></p>
+    <div class="cols" style="margin-bottom:12px"><label><input type="color" id="f-color" value="#b98a5a">Main colour</label><label id="coltwo"><input type="color" id="f-color2" value="#b98a5a">Legs, handles or details</label></div>
+    <label id="rn"><span id="ln"></span><input class="field" id="f-n" type="number" inputmode="numeric" step="1" min="1" max="8" placeholder="Follows the size"></label>
+    <div class="three" style="grid-template-columns:1fr 2fr"><label>Price €<input class="field" id="f-price" type="number" inputmode="decimal" step="any" min="0" max="99999"></label><label>Link to the shop<input class="field" id="f-link" type="url" placeholder="https://" pattern="https?://.+"></label></div>
+    <details id="gemini"><summary>Make it look more like the photos, with Gemini</summary>
+      <ol class="note"><li>Type the sizes above, then copy the question.</li><li>Paste it in Gemini and add all photos of the item there.</li><li>Copy Gemini’s answer and paste it here.</li></ol>
+      <div class="row" style="margin:0 0 10px"><button type="button" class="btn" id="ask">Copy the question</button></div>
+      <label>Gemini’s answer<textarea class="field" id="f-parts" spellcheck="false"></textarea></label><p id="partsay" class="note" role="status"></p>
+    </details>
+    <div class="row"><button class="btn main" id="put" value="ok">Put it in my room</button><button class="btn main" value="no" formnovalidate>Cancel</button></div>
+  </div></div>
+</form></dialog>
+<dialog id="keys" aria-labelledby="keystitle"><form method="dialog"><h2 id="keystitle">Keys and mouse</h2><div class="two"><section><h3>Everywhere</h3><dl><div><dt><kbd>M</kbd></dt><dd>Move furniture, and stop moving</dd></div><div><dt><kbd>I</kbd></dt><dd>Add an item</dd></div><div><dt><kbd>L</kbd></dt><dd>New layout idea</dd></div><div><dt><kbd>C</kbd></dt><dd>Check where you can walk</dd></div><div><dt><kbd>P</kbd></dt><dd>Take a photo of the room</dd></div><div><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>Room, other side, floor plan, walk inside</dd></div><div><dt><kbd>Ctrl+Z</kbd></dt><dd>Undo</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Close or stop</dd></div></dl></section><section><h3>Moving furniture</h3><dl><div><dt><kbd>Double-click</kbd></dt><dd>Start moving that piece</dd></div><div><dt><kbd>Arrow keys</kbd></dt><dd>Move the chosen piece 5 cm</dd></div><div><dt><kbd>R</kbd></dt><dd>Turn it, Shift+R turns the other way</dd></div><div><dt><kbd>Delete</kbd></dt><dd>Take it out of the room</dd></div></dl></section><section><h3>Walking inside</h3><dl><div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk, or use the arrow keys</dd></div><div><dt><kbd>Mouse</kbd></dt><dd>Look around</dd></div><div><dt><kbd>F</kbd></dt><dd>Hold the view still, to reach the buttons</dd></div></dl></section></div><button class="btn main" autofocus>Close</button></form></dialog>
+<div id="sheet"></div>
+<script id="saved" type="application/json">__SAVED__</script>
+<script>__SCRIPT__</script>
+</body>
+</html>
