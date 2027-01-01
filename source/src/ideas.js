@@ -9,7 +9,7 @@ export function walkable(s, step = .05) {
   const all = [A.rectOf([PILLAR.x2 - PILLAR.x1, PILLAR.z2 - PILLAR.z1], [(PILLAR.x1 + PILLAR.x2) / 2, (PILLAR.z1 + PILLAR.z2) / 2]), ...here(s).filter(id => id !== 'chair').map(id => rect(id, s))]; // the office chair rolls away
   const nx = Math.floor((ROOM.W - .5) / step + 1e-6) + 1, nz = Math.floor((ROOM.L - .5) / step + 1e-6) + 1, at = i => [.25 + i % nx * step, .25 + Math.floor(i / nx) * step];
   const cells = new Uint8Array(nx * nz); for (let i = 0; i < cells.length; i++) { const me = A.rectOf([.44, .44], at(i)); cells[i] = all.every(q => !A.hit(me, q)) ? 1 : 0; } // 1: free, 2: free and reached
-  const queue = []; cells.forEach((c, i) => { const [x, z] = at(i); if (c && x < DOOR.x2 && z > ROOM.L - .5) { cells[i] = 2; queue.push(i); } });
+  const queue = []; cells.forEach((c, i) => { const [x, z] = at(i); if (c && x > DOOR.x1 && x < DOOR.x2 && z > ROOM.L - .5) { cells[i] = 2; queue.push(i); } });
   while (queue.length) { const i = queue.pop(), x = i % nx; for (const j of [x > 0 && i - 1, x < nx - 1 && i + 1, i - nx, i + nx]) if (j !== false && cells[j] === 1) { cells[j] = 2; queue.push(j); } }
   return { cells, at, share: cells.filter(c => c === 2).length / cells.length };
 }

@@ -54,7 +54,7 @@ export function carry(from, to, [x, z, r = 0, ...rest]) {
 export function warnings(spots) {
   const out = [], leaf = DOOR.x2 - DOOR.x1, front = (id, depth) => { const q = rectOf(sizeOf(id), spots[id]), k = q.hd + depth / 2; return rectOf([sizeOf(id)[0], depth], [q.x + q.s * k, q.z + q.c * k, spots[id][2]]); };
   const see = (area, text, skip) => { for (const id of SOLID) if (id !== skip && spots[id] && hit(rectOf(sizeOf(id), spots[id]), area)) out.push({ ids: skip ? [id, skip] : [id], text }); };
-  see(zone(0, DOOR.x2, ROOM.L - leaf - 0.03, ROOM.L), 'The room door cannot open fully.');
+  see(zone(DOOR.x1, ROOM.W, ROOM.L - leaf - 0.03, ROOM.L), 'The room door cannot open fully.');
   see(zone(RADIATOR.x1, RADIATOR.x2, 0, RADIATOR.clear), `This is closer than ${Math.round(RADIATOR.clear * 100)} cm to the radiator, which blocks the heat.`);
   if (spots.white) see(front('white', sizeOf('white')[0] / 2), 'The tall wardrobe doors cannot open fully.', 'white'); // two doors, each half as wide
   if (spots.fridge) see(front('fridge', sizeOf('fridge')[0]), 'The fridge door cannot open fully.', 'fridge');

@@ -76,7 +76,7 @@ const sizeField = (id, i, name) => {
   inp.setAttribute('aria-label', `${name} in centimetres, my guess is ${n(GUESS[id][i])}`);
   return inp;
 };
-$('#roomsizes').replaceChildren(...[['room', 0, 'Width, left wall to right wall'], ['room', 1, 'Length, window to door'], ['room', 2, 'Height'], ['column', 0, 'Chimney column, how far it sticks out'], ['column', 1, 'Chimney column, how long it is']].map(([id, i, name]) => {
+$('#roomsizes').replaceChildren(...[['room', 0, 'Width, left wall to right wall'], ['room', 1, 'Length, window to door'], ['room', 2, 'Height'], ['column', 0, 'Corner column, how far it sticks out'], ['column', 1, 'Corner column, how long it is']].map(([id, i, name]) => {
   const tr = el('tr'), th = el('th', '', name), td = el('td'); th.scope = 'row'; td.append(sizeField(id, i, name)); tr.append(th, td); return tr;
 }));
 const ORDER = id => lengthwise(id) ? [1, 0, 2] : [0, 1, 2]; // L, W, H as places in the stored size
@@ -121,37 +121,39 @@ const plaster = T.plasterBump(), wallMat = () => mat('#f4f2ec', { bumpMap: plast
 for (const n of ['N', 'E', 'S', 'W', 'top']) scene.add(wall(n).shell);
 box(scene, W + .2, .1, L + .35, mat('#8b6a49'), W / 2, -.102, L / 2 - .075, .01).castShadow = false;
 { const f = mesh(scene, new THREE.PlaneGeometry(W, L), mat('#fff', { map: T.floorTex(), roughness: .48 }), W / 2, 0, L / 2); f.rotation.x = -Math.PI / 2; f.castShadow = false; }
-{ // window wall
+{ // window wall: dark charcoal 3-pane studio casement window
   const g = wall('N').shell, s = new THREE.Shape([[-.1, 0], [W + .1, 0], [W + .1, H], [-.1, H]].map(p => new THREE.Vector2(...p)));
   s.holes.push(new THREE.Path([[wx1, wy1], [wx1, wy2], [wx2, wy2], [wx2, wy1]].map(p => new THREE.Vector2(...p))));
   const m = wallMat(); m.bumpMap = plaster.clone(); m.bumpMap.repeat.set(1, 1); mesh(g, new THREE.ExtrudeGeometry(s, { depth: .25, bevelEnabled: false }), m, 0, 0, -.25);
-  const ww = wx2 - wx1, hh = wy2 - wy1, cx = (wx1 + wx2) / 2, fz = -.2, fm = M.white;
-  for (const [w, h, x, y] of [[ww, .06, cx, wy1], [ww, .06, cx, wy2 - .06], [.06, hh, wx1 + .03, wy1], [.06, hh, wx2 - .03, wy1], [.11, hh, cx, wy1]]) box(g, w, h, .06, fm, x, y, fz, .006);
-  for (const s of [-1, 1]) { for (const e of [-1, 1]) box(g, .045, hh - .1, .05, fm, cx + s * ww / 4 + e * (ww / 4 - .065), wy1 + .05, fz + .012); box(g, .02, .1, .03, M.steel, cx + s * .03, Math.min(1.5, wy2 - .2), fz + .06); }
-  box(g, ww + .1, .035, .32, M.white, cx, wy1 - .035, -.08);
+  const ww = wx2 - wx1, hh = wy2 - wy1, cx = (wx1 + wx2) / 2, fz = -.2, fm = M.charcoal;
+  for (const [w, h, x, y] of [[ww, .06, cx, wy1], [ww, .06, cx, wy2 - .06], [.06, hh, wx1 + .03, wy1], [.06, hh, wx2 - .03, wy1], [.05, hh, wx1 + ww / 3, wy1], [.05, hh, wx1 + ww * 2 / 3, wy1]]) box(g, w, h, .06, fm, x, y, fz, .005);
+  for (const k of [-1 / 6, 1 / 6]) box(g, .016, .1, .025, M.brass, cx + k * ww, Math.min(1.42, wy2 - .2), fz + .055);
+  box(g, ww + .12, .035, .30, M.oak, cx, wy1 - .035, -.08, .006);
   const radX1 = Math.max(wx1, RADIATOR.x1), radX2 = Math.min(wx2, Math.max(radX1 + .2, RADIATOR.x2)), radW = radX2 - radX1, radCx = (radX1 + radX2) / 2, fins = Math.max(12, Math.floor(radW / .0385));
-  for (let i = 0; i < fins; i++) box(g, .031, .56, .07, M.offwhite, radX1 + i * (radW / fins), .16, RADIATOR.w / 2, .012);
-  box(g, radW, .02, RADIATOR.w, M.offwhite, radCx, .72, RADIATOR.w / 2);
-  const rod = cyl(g, .013, .013, Math.min(W, ww + .76), M.steelDark, cx, 0, .09), rodY = Math.min(2.38, H - .06); rod.rotation.z = Math.PI / 2; rod.position.y = rodY;
-  for (const x of [Math.max(.14, wx1 - .12), Math.min(W - .14, wx2 + .12)]) wavy(g, .26, rodY - .04, M.linen, x, .05, .1, 5, .035);
-  box(g, W, .07, .014, skirt, W / 2, 0, .007, .003);
+  for (let i = 0; i < fins; i++) box(g, .031, .56, .065, M.cream, radX1 + i * (radW / fins), .15, RADIATOR.w / 2, .012);
+  box(g, radW, .02, RADIATOR.w, M.cream, radCx, .71, RADIATOR.w / 2);
+  const rod = cyl(g, .012, .012, Math.min(W, ww + .76), M.charcoal, cx, 0, .09), rodY = Math.min(2.50, H - .08); rod.rotation.z = Math.PI / 2; rod.position.y = rodY;
+  for (const x of [Math.max(.16, wx1 - .14), Math.min(W - .16, wx2 + .14)]) wavy(g, .28, rodY - .05, M.linen, x, .05, .1, 5, .034);
+  box(g, W, .08, .014, skirt, W / 2, 0, .007, .003);
 }
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(wx2 - wx1, wy2 - wy1), new THREE.MeshBasicMaterial({ toneMapped: false }));
 sky.position.set((wx1 + wx2) / 2, (wy1 + wy2) / 2, -.235); wall('N').shell.add(sky);
 const skies = {}, setSky = m => { sky.material.map = skies[m] ||= T.skyTex(m); sky.material.needsUpdate = true; };
-{ // right wall with chimney column
-  const g = wall('E').shell; box(g, .1, H, L, wallMat(), W + .05, 0, L / 2, 0);
+{ // left wall with SW structural corner column
+  const g = wall('W').shell; box(g, .1, H, L, wallMat(), -.05, 0, L / 2, 0);
   box(g, PILLAR.x2 - PILLAR.x1, H, PILLAR.z2 - PILLAR.z1, wallMat(), (PILLAR.x1 + PILLAR.x2) / 2, 0, (PILLAR.z1 + PILLAR.z2) / 2, 0);
-  box(g, .014, .07, PILLAR.z1, skirt, W - .007, 0, PILLAR.z1 / 2, .003); box(g, .02, .07, .07, M.white, W - .008, .45, .75);
+  box(g, .014, .08, PILLAR.z1, skirt, .007, 0, PILLAR.z1 / 2, .003); box(g, .02, .07, .07, M.white, .008, .42, 1.0, 0);
 }
-{ const g = wall('W').shell; box(g, .1, H, L, wallMat(), -.05, 0, L / 2, 0); box(g, .014, .07, L, skirt, .007, 0, L / 2, .003); }
-const bandMat = mat('#24505e', { bumpMap: plaster, bumpScale: .8, roughness: .9 }), band = box(wall('W').shell, .004, 1.18, L, bandMat, .003, .07, L / 2, 0); band.castShadow = false;
-{ // door wall
+{ // right wall with painted accent wall band
+  const g = wall('E').shell; box(g, .1, H, L, wallMat(), W + .05, 0, L / 2, 0); box(g, .014, .08, L, skirt, W - .007, 0, L / 2, .003);
+}
+const bandMat = mat('#24505e', { bumpMap: plaster, bumpScale: .8, roughness: .9 }), band = box(wall('E').shell, .004, 1.24, L, bandMat, W - .003, .08, L / 2, 0); band.castShadow = false;
+{ // south wall with SE warm-oak entry door
   const g = wall('S').shell, dx = (DOOR.x1 + DOOR.x2) / 2, z = L - .012; box(g, W, H, .1, wallMat(), W / 2, 0, L + .05, 0);
-  box(g, .98, DOOR.h + .06, .02, M.offwhite, dx, 0, z, .004); box(g, .85, DOOR.h, .03, M.white, dx, .005, z - .008, .004);
-  box(g, .04, .2, .012, M.gold, DOOR.x2 - .08, .98, z - .028); box(g, .12, .018, .02, M.gold, DOOR.x2 - .125, 1.08, z - .055); box(g, .6, .05, .03, M.white, dx, 1.72, z - .035);
-  for (const [x, c, h] of [[dx - .13, '#3b4a4b', .70], [dx + .13, '#8c8a7d', .60]]) soft(g, .3, h, .11, mat(c, { roughness: .95 }), x, 1.7 - h, z - .1, .6, .4, .01);
-  box(g, .08, .08, .012, M.white, DOOR.x2 + .22, 1.05, L - .006); box(g, PILLAR.x1 - (DOOR.x2 + .09), .07, .014, skirt, (PILLAR.x1 + DOOR.x2 + .09) / 2, 0, L - .007, .003);
+  box(g, .98, DOOR.h + .06, .022, M.oak, dx, 0, z, .004); box(g, .86, DOOR.h, .03, M.oak, dx, .005, z - .008, .004);
+  box(g, .72, .82, .012, M.birch, dx, 1.08, z - .022, .004); box(g, .72, .74, .012, M.birch, dx, .18, z - .022, .004);
+  box(g, .04, .18, .012, M.charcoal, DOOR.x1 + .08, .96, z - .028); box(g, .12, .018, .02, M.charcoal, DOOR.x1 + .125, 1.05, z - .055);
+  box(g, .08, .08, .012, M.white, DOOR.x1 - .20, 1.08, L - .006); box(g, Math.max(.05, DOOR.x1 - .09 - PILLAR.x2), .08, .014, skirt, (PILLAR.x2 + DOOR.x1 - .09) / 2, 0, L - .007, .003);
 }
 box(wall('top').shell, W + .2, .05, L + .35, mat('#fff', { map: T.ceilTex(), roughness: .6 }), W / 2, H, L / 2 - .075, 0).receiveShadow = false;
 // Each shell owns its materials, so a wall can turn invisible while still casting its shadow.
@@ -168,7 +170,7 @@ const shades = { pendant: paper(), lamp: paper() }, bulbMat = mat('#fff', { emis
 const shared = new Set([...Object.values(shades), bulbMat]); // the light switch changes these, so never clone or tint them
 const RIDES = { lamp: 'corner', suitcases: 'white' }; // these stand on a piece and go where it goes
 const items = {}, picks = [], blobMap = T.blobTex();
-const KEEP = { tall: ['mir'], sideboard: ['gl'], desk: ['mon', 'lap', 'kb'] }; // things standing on a piece keep their own shape when it is stretched
+const KEEP = { sideboard: ['turntable', 'plant'], desk: ['mon', 'kb', 'mug'] }; // things standing on a piece keep their own shape when it is stretched
 function stretch(id, g) {
   const s = [0, 2, 1].map(i => GUESS[id][i] ? SIZE[id][i] / GUESS[id][i] : 1); g.userData.base = new THREE.Vector3(...s);
   for (const n of KEEP[id] || []) { const o = g.userData[n]; o.userData.base = new THREE.Vector3(...s.map(v => 1 / v)); o.scale.copy(o.userData.base); }
@@ -184,20 +186,21 @@ function add(id, group, spec = {}) {
   }
   scene.add(group); picks.push(group); return it;
 }
-for (const id in BASE) add(id, stretch(id, id === 'mat' ? P.matFlat(1.1) : P[id]()), LAYOUT[id]);
+for (const id in BASE) add(id, stretch(id, id === 'mat' ? P.matFlat(1.2) : P[id]()), LAYOUT[id]);
 const topOf = id => SIZE[id][2], ride = (on, p) => A.carry(BASE[on].home, LAYOUT[on].home, [...p, topOf(on)]);
-add('suitcases', P.suitcases(), { home: ride('white', [BASE.white.home[0], BASE.white.home[1] + .02, BASE.white.home[2]]) }); add('lamp', P.lamp(shades.lamp), { home: ride('corner', [BASE.corner.home[0], BASE.corner.home[1] + .04, BASE.corner.home[2]]) });
+add('suitcases', P.suitcases(), { home: ride('white', [BASE.white.home[0], BASE.white.home[1], BASE.white.home[2]]) }); add('lamp', P.lamp(shades.lamp), { home: ride('corner', [BASE.corner.home[0], BASE.corner.home[1], BASE.corner.home[2]]) });
 const pic = add('picture', P.picture());
-{ const g = new THREE.Group(); g.position.set(W / 2 - .05, 0, L / 2 - .05); cyl(g, .045, .045, .1, M.white, 0, H - .1); cyl(g, .003, .003, .32, M.white, 0, H - .32);
-  const s = mesh(g, new THREE.CylinderGeometry(.21, .21, .45, 4, 1, true), shades.pendant, 0, H - .53, 0); s.rotation.y = Math.PI / 4 + .35; s.castShadow = false; add('pendant', g); }
-{ const g = new THREE.Group(); g.position.set(W - .96, 0, .28); cyl(g, .003, .003, .36, M.black, 0, H - .36); cyl(g, .02, .02, .06, M.black, 0, H - .4); mesh(g, new THREE.SphereGeometry(.032, 16, 12), bulbMat, 0, H - .43, 0).castShadow = false; add('swag', g); }
+{ const g = new THREE.Group(); g.position.set(W / 2, 0, L / 2); cyl(g, .055, .055, .04, M.brass, 0, H - .04); cyl(g, .004, .004, .44, M.charcoal, 0, H - .44);
+  const dome = mesh(g, new THREE.SphereGeometry(.26, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), mat('#6a7f6d', { roughness: .55, side: 2 }), 0, H - .62, 0); dome.castShadow = false;
+  mesh(g, new THREE.SphereGeometry(.07, 16, 12), shades.pendant, 0, H - .58, 0).castShadow = false; add('pendant', g); }
+{ const g = new THREE.Group(); g.position.set(.85, 0, .42); cyl(g, .003, .003, .42, M.brass, 0, H - .42); cyl(g, .022, .022, .05, M.brass, 0, H - .46); mesh(g, new THREE.SphereGeometry(.04, 16, 12), bulbMat, 0, H - .50, 0).castShadow = false; add('swag', g); }
 
 /* ---------- lights ---------- */
 const sun = new THREE.DirectionalLight('#fff', 3); sun.target.position.set(W / 2 + .25, 0, L / 2 - .25); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 const reach = Math.max(4, Math.hypot(W, L) * .68); Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 16 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; sun.shadow.radius = 3; scene.add(sun, sun.target);
 const hemi = new THREE.HemisphereLight('#fff', '#b98f66', 1), fill = new THREE.DirectionalLight('#eaf2f5', .6); fill.position.set(.8, 6, 7); scene.add(hemi, fill);
 const bulb = (x, y, z) => { const p = new THREE.PointLight('#fff', 0, 9, 2); p.position.set(x, y, z); scene.add(p); return p; };
-const Lp = bulb(W / 2 - .05, H - .58, L / 2 - .05), Ls = bulb(W - .96, H - .52, .3), Lb = bulb(0, 1, 0); for (const l of [Lp, Ls, Lb]) l.color.set('#ffe2bd'); for (const m of Object.values(shades)) m.emissive.set('#ffe2bd');
+const Lp = bulb(W / 2, H - .66, L / 2), Ls = bulb(.85, H - .58, .42), Lb = bulb(0, 1, 0); for (const l of [Lp, Ls, Lb]) l.color.set('#ffe2bd'); for (const m of Object.values(shades)) m.emissive.set('#ffe2bd');
 Lp.shadow.mapSize.set(1024, 1024); Lp.shadow.bias = -.002; Lp.shadow.normalBias = .03; Lp.shadow.radius = 4;
 const MODES = {
   day: { sun: 4.4, sunC: '#fff0d8', sunP: [.7, 4.4, -4.6], hemi: 1, fill: .45, ambient: .4, lamp: 0, expo: 1.02 },
@@ -211,7 +214,7 @@ function place(it) {
   const [x, z, r, y = 0] = it.at; it.group.position.set(x, y, z); it.group.rotation.y = r * Math.PI / 180;
   if (it.blob) { it.blob.position.set(x, .016, z); it.blob.rotation.y = it.group.rotation.y; it.blob.children[0].material.opacity = .5 * Math.max(0, 1 - y * 1.6); }
 }
-const PIC = ['W', .9, 1.97]; let picAt = PIC;
+const PIC = ['E', 1.15, 1.68]; let picAt = PIC;
 const onWall = ([n, u, y], off = .017) => n === 'W' ? [off, y, u, 90] : n === 'E' ? [W - off, y, u, 270] : [u, y, L - off, 180];
 function hang(it, p, off) { const q = onWall(p, off); it.wall = p[0]; it.group.position.set(q[0], q[1], q[2]); it.group.rotation.y = q[3] * Math.PI / 180; }
 function settleAll() {
@@ -312,9 +315,9 @@ const V = (...a) => new THREE.Vector3(...a), dock = $('.dock');
 const corners = (x1, x2, y1, y2, z1, z2) => [x1, x2].flatMap(x => [y1, y2].flatMap(y => [z1, z2].map(z => V(x, y, z))));
 const ROOMBOX = corners(-.1, W + .1, -.1, H, -.25, L + .1), PLANBOX = [...corners(-.1, W + .1, 0, H, -.25, L + .1), ...corners(-.6, W + .1, 0, 0, -.4, L + .5)];
 const VIEWS = {
-  room: { p: V(-5.9, 6.2, 8.8), c: V(1.95, .75, 2.2), fov: 30, fit: 1 }, other: { p: V(8.4, 8.0, 8.2), c: V(1.85, .75, 2.2), fov: 30, fit: 1 },
-  plan: { p: V(W / 2, 12, L / 2 + .012), c: V(W / 2, 0, L / 2), fov: 26, fit: 2 },
-  door: { p: V((DOOR.x1 + DOOR.x2) / 2, 1.58, L - .28), c: V(1.95, 1.0, .9), fov: 68 }, bed: { p: V(.58, 1.12, 2.35), c: V(2.2, .98, .55), fov: 70 }, desk: { p: V(1.95, 1.48, 1.25), c: V(3.58, .85, .58), fov: 66 }, window: { p: V((WIN.x1 + WIN.x2) / 2, 1.58, .35), c: V(1.95, .9, 3.4), fov: 70 },
+  room: { p: V(-6.4, 6.6, 9.4), c: V(2.1, .8, 2.4), fov: 30, fit: 1 }, other: { p: V(9.2, 8.2, 8.8), c: V(2.0, .8, 2.4), fov: 30, fit: 1 },
+  plan: { p: V(W / 2, 13, L / 2 + .012), c: V(W / 2, 0, L / 2), fov: 26, fit: 2 },
+  door: { p: V((DOOR.x1 + DOOR.x2) / 2, 1.58, L - .32), c: V(1.8, 1.0, 1.1), fov: 68 }, bed: { p: V(3.15, 1.15, 1.15), c: V(1.2, 1.0, 2.2), fov: 70 }, desk: { p: V(1.55, 1.48, 1.10), c: V(0.35, 0.9, 0.95), fov: 66 }, window: { p: V((wx1 + wx2) / 2, 1.58, .35), c: V(2.2, .95, 3.6), fov: 70 },
 };
 let view = 'room', tween = null, edge = 0, lastX = null, lastY = 0, held = false; // held: F keeps the view still, so the mouse can reach the buttons
 function pose(name) {
@@ -355,9 +358,9 @@ const tag = (txt, pos, cls, on) => { const e = document.createElement('span'); e
 const dim = (a, b, txt) => { const dx = b[0] - a[0], dz = b[1] - a[1], n = Math.hypot(dx, dz), ux = -dz / n * .07, uz = dx / n * .07; pline([a, b]); for (const p of [a, b]) pline([[p[0] - ux, p[1] - uz], [p[0] + ux, p[1] + uz]]); tag(txt, () => V((a[0] + b[0]) / 2, .05, (a[1] + b[1]) / 2), 'dim'); };
 const meters = (id, i) => ownSizes[id]?.[i] ? `${SIZE[id][i].toFixed(2)} m` : `about ${SIZE[id][i].toFixed(1)} m`;
 dim([0, L + .38], [W, L + .38], meters('room', 0)); dim([-.38, 0], [-.38, L], meters('room', 1));
-{ const r = DOOR.x2 - DOOR.x1; pline([...Array.from({ length: 25 }, (_, i) => { const a = i / 24 * Math.PI / 2; return [DOOR.x1 + Math.cos(a) * r, L - Math.sin(a) * r]; }), [DOOR.x1, L]]); }
+{ const r = DOOR.x2 - DOOR.x1; pline([...Array.from({ length: 25 }, (_, i) => { const a = i / 24 * Math.PI / 2; return [DOOR.x2 - Math.cos(a) * r, L - Math.sin(a) * r]; }), [DOOR.x2, L]]); }
 tag('Door', () => V((DOOR.x1 + DOOR.x2) / 2, .05, L - .32), 'dim'); tag('Window', () => V((wx1 + wx2) / 2, .05, -.3), 'dim');
-const SHORT = { bed: 'Bed', desk: 'Desk', sideboard: 'Sideboard', wardrobe: 'Linen wardrobe', tall: 'Tall cabinet', bedside: 'Nightstand', white: 'Tall wardrobe', fridge: 'Fridge', hamper: 'Hamper', rug: 'Rug', rail: 'Rail', corner: 'Side table', sofa: 'Teal sofa', mat: 'Mat' };
+const SHORT = { bed: 'Bed', desk: 'Desk', sideboard: 'Credenza', wardrobe: 'Oak closet', tall: 'Bookcase', bedside: 'Bedside', white: 'Wardrobe', fridge: 'Fridge', hamper: 'Basket', rug: 'Rug', rail: 'Coat rack', corner: 'Side table', sofa: 'Loveseat', mat: 'Runner' };
 for (const id in SHORT) tag(SHORT[id], () => { const p = items[id].group.position.clone(); return id === 'rug' ? p.add(V(0, .02, .45)) : p.setY(.9).add(V(0, 0, id === 'fridge' ? -.42 : 0)); }, 'name', () => items[id].group.visible);
 const myTags = () => { for (let i = tags.length; i--;) if (tags[i].mine) { tags[i].e.remove(); tags.splice(i, 1); } for (const a of added) if (a.kind !== 'wall') { tag(a.name, () => items[a.id].group.position.clone().setY(1), 'name', () => items[a.id].shown); tags.at(-1).mine = true; } };
 
@@ -385,12 +388,12 @@ function frame(now) {
 /* ---------- controls ---------- */
 $$('[data-view]').forEach(b => { b.onclick = () => goto(b.dataset.view); });
 $$('input[name=mode]').forEach(i => i.addEventListener('change', () => { mode = i.value; applyMode(); warnLook(); }));
-$$('input[name=scheme]').forEach(i => i.addEventListener('change', () => { scheme = i.value; applyScheme(); warnLook(); if (view !== 'other') goto('other'); }));
+$$('input[name=scheme]').forEach(i => i.addEventListener('change', () => { scheme = i.value; applyScheme(); warnLook(); if (view !== 'room') goto('room'); }));
 $('#owncolor').addEventListener('input', e => { SCHEMES.own = e.target.value; const b = $('input[name=scheme][value=own]'); if (!b.checked) b.click(); else { applyScheme(); warnLook(); } });
 $('#more').onclick = () => { slim(!stage.classList.contains('slim')); if (VIEWS[view].fit) goto(view); };
 $('#full').onclick = () => { const v = document.body.classList.toggle('wide'); $('#full').setAttribute('aria-pressed', v); $('#full').title = v ? 'Show the side panel' : 'Full view'; };
 const toStage = () => { if (innerWidth < 900) stage.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); };
-$('.pieces').onclick = e => { const id = e.target.dataset.id; if (!id) return; select(id); if (!sel) return; if (isWall(id)) goto('other'); else if (!VIEWS[view].fit) goto('room', false); else if (innerWidth < 900) goto(view); toStage(); };
+$('.pieces').onclick = e => { const id = e.target.dataset.id; if (!id) return; select(id); if (!sel) return; if (isWall(id)) goto(wallAt(id)[0] === 'W' ? 'other' : 'room'); else if (!VIEWS[view].fit) goto('room', false); else if (innerWidth < 900) goto(view); toStage(); };
 
 /* ---------- walking ---------- */
 const solids = () => A.SOLID.map(id => items[id]).filter(Boolean).filter(it => it.group.visible).map(it => A.rectOf(it.size, [it.group.position.x, it.group.position.z, it.group.rotation.y * 180 / Math.PI]));
@@ -471,8 +474,8 @@ function wallUnder() { // which visible wall is under the pointer, as [wall, dis
   }
   return best;
 }
-const wide = id => id === 'picture' ? [1, .03, .7] : recordOf(id).size, lim = (v, [a, b]) => Math.min(b, Math.max(a, v));
-const range = (id, n) => { const e = wide(id)[0] / 2, a = DOOR.x2 + .09 + e; return { W: [e, L - e], E: [e, PILLAR.z1 - e - .02], S: [a, Math.max(a, PILLAR.x1 - e - .02)] }[n]; }; // clear of the door and the chimney column
+const wide = id => id === 'picture' ? [.90, .03, .68] : recordOf(id).size, lim = (v, [a, b]) => Math.min(b, Math.max(a, v));
+const range = (id, n) => { const e = wide(id)[0] / 2, a = PILLAR.x2 + .02 + e; return { W: [e, PILLAR.z1 - e - .02], E: [e, L - e], S: [a, Math.max(a, DOOR.x1 - .09 - e)] }[n]; }; // clear of the corner column and door
 const rise = id => { const h = wide(id)[2] / 2; return [h + .02, H - h - .02]; }, onto = (id, [n, u, y]) => [n, lim(u, range(id, n)), lim(y, rise(id))];
 stage.addEventListener('pointerdown', e => {
   if (!moving || e.target !== canvas || e.button || tween) return; if (drag) return e.stopPropagation();
@@ -494,7 +497,7 @@ canvas.addEventListener('pointermove', e => {
 for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { if (!drag || e.pointerId !== drag.pointer) return; const d = drag; drag = null; if (d.on) { past.push(d.was); commit(); } });
 $('#move').onclick = () => setMoving(!moving);
 $('#undo').onclick = () => { if (!past.length) return; mine = JSON.parse(past.pop()); if (sel && out(sel)) { sel = null; tint(); } commit(); renderCard(); outline(); };
-$('#reset').onclick = () => { remember(); mine = restore({ away: out('sofa') ? ['sofa'] : [] }, hung()).mine; commit(); setMoving(true); tell('Everything is back in the default layout. Undo brings your layout back.'); toStage(); };
+$('#reset').onclick = () => { remember(); mine = restore({ away: ['rail', 'sofa', 'mat'] }, hung()).mine; commit(); setMoving(true); tell('Everything is back in the default layout. Undo brings your layout back.'); toStage(); };
 addEventListener('keydown', e => {
   if ($('dialog[open]')) return;
   if (e.key === 'Escape') { if (sel) closeCard(); else if (moving) setMoving(false); return; }
@@ -560,7 +563,7 @@ const plans = (() => { const l = store.obj('plans').list; return Array.isArray(l
 const gifted = store.obj('gifted');
 if (isObj(mem.gift) && typeof mem.gift.name === 'string' && isObj(mem.gift.mine) && !gifted[mem.gift.name]) { if (!plans.some(p => p.name === mem.gift.name)) plans.push(mem.gift); if (store.set('plans', { list: plans })) store.set('gifted', { ...gifted, [mem.gift.name]: true }); }
 const planOf = p => { const has = Array.isArray(p.has) ? p.has : [], away = Array.isArray(p.mine.away) ? p.mine.away : []; return restore({ ...p.mine, away: [...away, ...added.map(a => a.id).filter(o => !has.includes(o))] }, hung()).mine; };
-const PAINT = { sofa: '#2f6b6d', bed: '#fff', wardrobe: '#727a7e', white: '#fff', fridge: '#aab4b6', desk: '#fff', chair: '#9e5a46', corner: '#23282b', hamper: '#fff', rug: '#e5dfd2', mat: '#dfe5e6', rail: '#8b979b' }, footprint = (id, p) => A.cornersOf(A.rectOf(items[id].size, p)).map(q => q.map(v => (v * 100).toFixed(1)).join()).join(' ');
+const PAINT = { sofa: '#cf943a', bed: '#f4efe5', wardrobe: '#cbb492', white: '#dde2d8', fridge: '#ede7d9', desk: '#e5d4b6', chair: '#3a5c4e', corner: '#cbb492', hamper: '#c9a672', rug: '#eee6d6', mat: '#b99a6d', rail: '#2b3034', sideboard: '#8a6242', tall: '#8a6242', bedside: '#8a6242' }, footprint = (id, p) => A.cornersOf(A.rectOf(items[id].size, p)).map(q => q.map(v => (v * 100).toFixed(1)).join()).join(' ');
 function mini(p) { // a small floor plan, window at the top
   const m = planOf(p), ids = floor().filter(id => !m.away?.includes(id)).sort((a, b) => !!items[b].flat - !!items[a].flat);
   const svg = svgEl('svg', { class: 'mini', viewBox: `-4 -4 ${W * 100 + 8} ${L * 100 + 8}`, 'aria-hidden': 'true' });
@@ -765,8 +768,8 @@ function sheet() {
   svg.append(
     svgEl('rect', { width: w, height: l, fill: '#fff', stroke: '#12323d', 'stroke-width': 5 }),
     svgEl('path', { d: `M${wx1 * 100} 0H${wx2 * 100}`, stroke: '#7fb4c4', 'stroke-width': 7 }),
-    svgEl('rect', { x: PILLAR.x1 * 100, y: PILLAR.z1 * 100, width: w - PILLAR.x1 * 100, height: l - PILLAR.z1 * 100, fill: '#c9d3d6' }),
-    svgEl('path', { d: `M${dx + r} ${l}H${dx}V${l - r}A${r} ${r} 0 0 1 ${dx + r} ${l}`, fill: 'none', stroke: '#12323d', 'stroke-dasharray': '5 4' }),
+    svgEl('rect', { x: PILLAR.x1 * 100, y: PILLAR.z1 * 100, width: (PILLAR.x2 - PILLAR.x1) * 100, height: (PILLAR.z2 - PILLAR.z1) * 100, fill: '#c9d3d6' }),
+    svgEl('path', { d: `M${dx} ${l}A${r} ${r} 0 0 1 ${dx + r} ${l - r}V${l}H${dx}`, fill: 'none', stroke: '#12323d', 'stroke-dasharray': '5 4' }),
     ...order.map(id => svgEl('polygon', { points: footprint(id, s[id]), fill: items[id].flat ? 'none' : '#eef3f4', stroke: '#12323d', 'stroke-width': 1.5 })),
     ...order.map(id => { const t = svgEl('text', { x: s[id][0] * 100, y: s[id][1] * 100 + (id === 'rug' ? 60 : 4) }); t.textContent = label(id); return t; }),
   );

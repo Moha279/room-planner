@@ -63,18 +63,18 @@ All internal coordinates and dimensions are **metres**; UI inputs display and ac
 ```json
 {
   "layout": {
-    "bed": [0.5, 1.53, 180],
-    "desk": [3.09, 0.62, 270],
-    "chair": [2.44, 0.64, 84],
-    "white": [2.71, 4.415, 180],
-    "fridge": [2.03, 4.4, 180],
-    "rug": [2.29, 3.04, 0],
-    "picture": ["W", 1.53, 1.78],
+    "bed": [3.2, 1.15, 270],
+    "desk": [0.325, 0.95, 90],
+    "chair": [0.95, 0.95, 270],
+    "white": [0.84, 4.52, 180],
+    "fridge": [1.56, 4.51, 180],
+    "rug": [2.05, 2.4, 0],
+    "picture": ["E", 1.15, 1.68],
     "away": ["rail", "sofa", "mat"]
   },
   "gift": {
-    "name": "Alternate sofa layout",
-    "mine": { "sofa": [0.45, 2.05, 90], "away": ["rail", "mat"] },
+    "name": "Reading lounge",
+    "mine": { "sofa": [0.42, 2.38, 90], "away": ["rail", "mat"] },
     "has": []
   }
 }
@@ -157,5 +157,5 @@ For headless browser verification, serve the built HTML over `127.0.0.1`, enable
 ## 7. Privacy & Offline Guarantee
 
 - Exclude `data/`, `**/node_modules/`, `**/graphify-out/`, `*.log`, `.DS_Store`, `Thumbs.db`, and temporary capture directories in `.gitignore`.
-- Generate all built-in textures (`floor`, `ceiling`, `plaster`, `wood`, `rug`, `art`, `globe`, `sky`) procedurally in `textures.js`.
+- Generate all built-in textures (`floor`, `ceiling`, `plaster`, `wood`, `rug`, `art`, `props`, `sky`) procedurally in `textures.js`.
 - Audit source files and built HTML for references to `data/`, camera filenames, or unexpected `data:image` literals (the only `data:image` strings allowed in source/bundle are runtime regex validators for user-uploaded own-item photos).

@@ -4,7 +4,7 @@ import { LAYOUT, ROOM } from './src/layout.js';
 import * as A from './src/arrange.js';
 import { restore } from './src/sizes.js';
 import { NAMES } from './src/content.js';
-// the places from the photos: every piece inside the room, nothing in anything else (the sofa waits outside)
+// the default layout: every piece inside the room, nothing in anything else (the sofa waits outside)
 const s = Object.fromEntries(Object.keys(LAYOUT).filter(k => k !== 'sofa').map(k => [k, LAYOUT[k].home]));
 for (const k of Object.keys(s)) { assert(NAMES[k], k + ' has no name'); const [ex, ez] = A.extent(A.rectOf(LAYOUT[k].size, s[k])), [x, z] = s[k];
   assert(x - ex > -.001 && x + ex < ROOM.W + .001 && z - ez > -.001 && z + ez < ROOM.L + .001, k + ' leaves the room'); assert(A.isFree(k, s[k], s), k + ' overlaps something'); }

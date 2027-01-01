@@ -68,16 +68,16 @@ cp -r skill/room-planner .agents/skills/room-planner     # Project-local
 
 | Floor plan & live gaps | Arrange mode | Walk inside |
 | :---: | :---: | :---: |
-| ![2D Floor plan with dimensions, labels, and amber gap measurements](docs/images/plan-view.png) | ![3D move mode showing live gap rulers around the teal sofa](docs/images/arrange-mode.png) | ![First-person view from the door across the room](docs/images/walk-inside.png) |
+| ![2D Floor plan with dimensions, labels, and amber gap measurements](docs/images/plan-view.png) | ![3D move mode showing live gap rulers around the ochre loveseat](docs/images/arrange-mode.png) | ![First-person view from the door across the studio](docs/images/walk-inside.png) |
 
 <details>
-<summary>More views: layout idea with way check, and alternate lounge-sofa renders</summary>
+<summary>More views: layout idea with way check, and alternate reading-lounge renders</summary>
 
 <br>
 
 | Layout idea + way check (`Check the way`) | Alternate 3D overview | Alternate inside angle |
 | :---: | :---: | :---: |
-| ![Layout idea with green walkable floor overlay](docs/images/ideas-view.png) | ![Alternate teal sofa overview render](docs/images/sofa-overview.png) | ![Alternate teal sofa room angle render](docs/images/sofa-room.png) |
+| ![Layout idea with green walkable floor overlay](docs/images/ideas-view.png) | ![Alternate ochre loveseat overview render](docs/images/sofa-overview.png) | ![Alternate ochre loveseat room angle render](docs/images/sofa-room.png) |
 
 </details>
 
@@ -177,7 +177,7 @@ Or run all checks, builds, and lint in one step with `npm run verify`.
 
 - **No server required** — opening `docs/index.html` or `room-redesign.html` works completely offline with zero network calls or analytics.
 - **Local storage only** — your layouts, sizes, wall colour, and own items stay in browser `localStorage`, or inside any `.html` backup file created with **Save a copy**.
-- **Personal photos excluded** — raw room reference photos and video live locally in `data/` and are excluded by `.gitignore`. All textures in the built HTML (`floor`, `ceiling`, `plaster`, `wood`, `rug`, `harbour print`, `globe`, and `sky`) are generated procedurally on HTML5 Canvas; `my-room.json` stores only numeric coordinates.
+- **Personal photos excluded** — raw room reference photos and video live locally in `data/` and are excluded by `.gitignore`. All textures in the built HTML (`herringbone parquet`, `ceiling`, `plaster`, `wood`, `Bauhaus geometric rug`, `rattan weave`, `botanical print`, and `sky`) are generated procedurally on HTML5 Canvas; `my-room.json` stores only numeric coordinates for a fictional mockup studio.
 
 ---
 

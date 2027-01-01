@@ -1,10 +1,11 @@
 // Real measurements replace the default studio sizes. No 3D code here, so node can test it.
-import { ROOM, PILLAR, LAYOUT, OLD } from './layout.js';
+import { ROOM, PILLAR, DOOR, LAYOUT, OLD } from './layout.js';
 import * as A from './arrange.js';
 // Metres. Room: width, length, height. Column: how far it sticks out, how long it is. Pieces: width, depth, height.
-const TALL = { bed: .74, bedside: .68, tall: 1.22, sideboard: .60, desk: .74, chair: 1.08, wardrobe: 1.74, white: 1.78, fridge: 1.42, hamper: .66, corner: .42, rail: 1.46, sofa: .84 };
+const TALL = { bed: .78, bedside: .56, tall: 1.72, sideboard: .56, desk: .75, chair: .84, wardrobe: 1.95, white: 1.90, fridge: 1.38, hamper: .62, corner: .48, rail: 1.56, sofa: .80 };
 export const GUESS = { room: [ROOM.W, ROOM.L, ROOM.H], column: [+(PILLAR.x2 - PILLAR.x1).toFixed(2), +(PILLAR.z2 - PILLAR.z1).toFixed(2)], ...Object.fromEntries(Object.keys(LAYOUT).map(id => [id, [...LAYOUT[id].size, ...(TALL[id] ? [TALL[id]] : [])]])) };
 export const BASE = structuredClone(LAYOUT);
+const BASE_DOOR = structuredClone(DOOR);
 const LIMITS = { room: [[2.6, 6], [3.5, 9], [2.35, 4]], column: [[.02, 1], [.05, 1.5]] };
 export const limit = (id, i) => LIMITS[id]?.[i] || [.1, 3];
 // Keep only numbers that make sense; null means "use the guess".
@@ -36,10 +37,11 @@ function fit(want) {
   }
   return { spots, shifted, stuck };
 }
-// Write the sizes into ROOM, PILLAR and LAYOUT, and adapt the places from the photos to them.
+// Write the sizes into ROOM, PILLAR, DOOR and LAYOUT, and adapt the default layout to them.
 export function applySizes(own) {
   const s = full(own), [W, L, H] = s.room;
-  Object.assign(ROOM, { W, L, H }); Object.assign(PILLAR, { x1: W - s.column[0], x2: W, z1: L - s.column[1], z2: L }); Object.assign(LAYOUT, structuredClone(BASE));
+  Object.assign(ROOM, { W, L, H }); Object.assign(PILLAR, { x1: 0, x2: s.column[0], z1: L - s.column[1], z2: L }); Object.assign(LAYOUT, structuredClone(BASE));
+  const dw = BASE_DOOR.x2 - BASE_DOOR.x1, doorOff = GUESS.room[0] - BASE_DOOR.x2; Object.assign(DOOR, { x1: W - doorOff - dw, x2: W - doorOff });
   if (!Object.keys(own).length) return { shifted: [], stuck: [] };
   for (const id in LAYOUT) { LAYOUT[id].size = s[id].slice(0, 2); LAYOUT[id].home = moved(BASE[id].home, BASE[id].size, s[id], GUESS.room, s.room); }
   const { spots, shifted, stuck } = fit(Object.fromEntries(ORDER.map(id => [id, LAYOUT[id].home])));
@@ -63,6 +65,6 @@ export function restore(saved, hung = ['picture']) {
 export function fromOld(raw, own) {
   const { matOpen, ...saved } = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const s = full(own), out = { ...saved }; for (const id in OLD) out[id] ||= moved(OLD[id], BASE[id].size, s[id], GUESS.room, s.room);
-  out.picture ||= ['W', out.bed[1], 1.78]; if (matOpen) out.mat = matOpen;
+  out.picture ||= ['E', out.bed[1], 1.68]; if (matOpen) out.mat = matOpen;
   return { ...out, away: [...(Array.isArray(saved.away) ? saved.away : []), 'rail', 'sofa', ...(matOpen ? [] : ['mat'])] };
 }

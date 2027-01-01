@@ -61,7 +61,7 @@ PHASE 3 — SCAFFOLD & BUILD
      - item.js: own-item types, placements, sides, validated JSON part-list importer (<= 150 parts), strict schema sanitizer.
      - cutout.js: raw RGBA flood-fill plain-background removal preserving interior highlights, tight bounds, silhouette rim, main/secondary colour extraction.
    - 3D view & UI (source/src/):
-     - textures.js: 100% procedural HTML5 Canvas textures (floor, ceiling, plaster bump, wood, rug, wall art, globe, sky gradients for day/evening/night).
+     - textures.js: 100% procedural HTML5 Canvas textures (floor, ceiling, plaster bump, wood, rug, wall art, props, sky gradients for day/evening/night).
      - pieces.js, kit.js, added.js: Three.js procedural meshes for room pieces, parametric builder for own items, cutout standees, and side-photo mapping for boxy items.
      - content.js: display names map following the glossary.
      - main.js & index.html: OrbitControls, dynamic wall ghosting when camera is outside each wall normal, keyboard/mouse/touch controls, localStorage auto-save namespaced per copy, semantic HTML & accessible focus states.
