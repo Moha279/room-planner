@@ -1,6 +1,27 @@
 import { build } from 'esbuild';
 import fs from 'node:fs';
-const r = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', write: false, target: 'es2022', legalComments: 'inline' });
+
+// Replace Three.js generateUUID()'s Math.random() calls with CSPRNG crypto.getRandomValues(),
+// which works offline on file:// origins and avoids insecure-randomness alerts in the bundle.
+const cryptoUuidPlugin = {
+  name: 'crypto-uuid',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]three[\\/]build[\\/]three\.core\.js$/ }, args => {
+      const src = fs.readFileSync(args.path, 'utf8');
+      const pattern = /const d0 = Math\.random\(\) \* 0xffffffff \| 0;\s*const d1 = Math\.random\(\) \* 0xffffffff \| 0;\s*const d2 = Math\.random\(\) \* 0xffffffff \| 0;\s*const d3 = Math\.random\(\) \* 0xffffffff \| 0;/;
+      if (!pattern.test(src)) {
+        if (/function generateUUID\s*\(\)[^}]*Math\.random/.test(src)) {
+          throw new Error('crypto-uuid plugin failed to match Math.random() inside Three.js generateUUID()');
+        }
+        return { contents: src, loader: 'js' };
+      }
+      const patched = src.replace(pattern, 'const [ d0, d1, d2, d3 ] = crypto.getRandomValues( new Uint32Array( 4 ) );');
+      return { contents: patched, loader: 'js' };
+    });
+  },
+};
+
+const r = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', write: false, target: 'es2022', legalComments: 'inline', plugins: [cryptoUuidPlugin] });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const font = fs.readFileSync('node_modules/@fontsource-variable/familjen-grotesk/files/familjen-grotesk-latin-wght-normal.woff2').toString('base64');
 // my-room.json is the layout a browser starts with when it has nothing saved yet.

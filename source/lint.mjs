@@ -99,6 +99,8 @@ for (const b of bundles) {
   if (extRefs > 0) fail(b, `contains ${extRefs} external http(s) src/href ref(s)`);
   if (!html.includes('http-equiv="Content-Security-Policy"')) fail(b, 'missing Content-Security-Policy meta tag');
   if (!html.includes('OFL-1.1')) fail(b, 'missing Familjen Grotesk OFL-1.1 license notice');
+  if (/Math\.random\(\)\*4294967295|Math\.random\(\)\s*\*\s*0xffffffff/i.test(html)) fail(b, 'contains Math.random() UUID generation');
+  if (!html.includes('crypto.getRandomValues')) fail(b, 'missing crypto.getRandomValues in bundled Three.js UUID generator');
   // Only allow the inline SVG favicon and runtime regex validators mentioning data:image
   const dataImgMatches = html.match(/data:image\/[^\s"')>]+/gi) || [];
   for (const m of dataImgMatches) {
