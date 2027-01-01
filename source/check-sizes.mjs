@@ -22,8 +22,9 @@ applySizes({ room: [4.1, 4.8, 2.5], column: [.4, .7] }); assert.deepEqual([ROOM.
 applySizes({}); { const own = { sideboard: [.285, 3.15, 90], rug: [1.5, 2, 45], picture: ['E', 2, 1.6] }; const r = restore(own); assert.deepEqual(r.mine, own, '5 cm off the wall must stay 5 cm off the wall'); assert.deepEqual(r.shifted, []); }
 assert.deepEqual(restore({ bed: ['a', 1, 2], desk: 3, picture: ['Q', 1, 1], zz: [1, 1, 1] }).mine, {});
 { const r = restore({ hamper: [...LAYOUT.bed.home] }); assert(r.mine.hamper); assert.deepEqual(r.stuck, []); assert(A.isFree('hamper', r.mine.hamper, { ...after(), ...r.mine })); }
-// a layout from the version with the time-lapse: everything stays where it was on screen
+// a layout from an earlier schema: everything stays where it was on screen, and null/undefined input does not throw
 applySizes({}); { const own = { corner: [2.4, 1.6, 0], away: ['hamper'] }, r = restore(fromOld(own, {})); assert.deepEqual(r.shifted, []); assert.deepEqual(r.stuck, []); assert.deepEqual(r.mine.corner, own.corner); assert(r.mine.bed.every((v, i) => Math.abs(v - OLD.bed[i]) < 1e-9)); assert.deepEqual(r.mine.away, ['hamper', 'rail', 'mat']); assert.deepEqual(r.mine.picture, ['W', 1.48, 1.78]); }
+assert.deepEqual(restore(fromOld(null, {})).stuck, []); assert.deepEqual(restore(fromOld(undefined, {})).stuck, []); assert.deepEqual(restore(fromOld([], {})).stuck, []);
 // something that cannot fit is reported, never hidden
 assert(applySizes({ wardrobe: [3, 1.5], bed: [2, 2.6], room: [2.7, 3.6] }).stuck.length > 0);
 // many plausible measurements: every piece inside and free, unless it was reported

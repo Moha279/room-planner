@@ -2,6 +2,7 @@
 // Pieces are modelled with their front facing +z; r=90 faces +x, r=180 faces the window.
 export const ROOM = { W: 3.9, L: 4.4, H: 2.6 };
 export const WIN = { x1: 1.1, x2: 2.8, y1: 0.85, y2: 2.15 };
+export const RADIATOR = { x1: WIN.x1 + 0.14, x2: WIN.x2 - 0.14, w: 0.13, clear: 0.3 };
 export const PILLAR = { x1: 3.55, x2: 3.9, z1: 3.85, z2: 4.4 };
 export const DOOR = { x1: 0.12, x2: 0.98, h: 2.02 };
 // Fictional starter studio layout (default positions for every piece).

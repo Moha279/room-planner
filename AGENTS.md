@@ -6,8 +6,9 @@ Offline, single-file 3D room planner built with Three.js and esbuild, shipping w
 - Install: `cd source && npm install`
 - Dev: none (rebuild and open `room-redesign.html` or `docs/index.html` directly in a browser)
 - Test: `cd source && npm test`
-- Build: `cd source && npm run build && node build.mjs ../docs/index.html`
-- Lint: none yet
+- Build: `cd source && npm run build:all` (or `npm run build && node build.mjs ../docs/index.html`)
+- Lint: `cd source && npm run lint`
+- Verify all: `cd source && npm run verify`
 
 ## Map
 - `source/`: build script (`build.mjs`), 5 pure-Node test suites (`check*.mjs`), starter layout (`my-room.json`), screen vocabulary (`GLOSSARY.md`), and `src/`.
@@ -25,7 +26,7 @@ Offline, single-file 3D room planner built with Three.js and esbuild, shipping w
 
 ## Gotchas
 - `npm run build` updates only `room-redesign.html`; run `node build.mjs ../docs/index.html` too so `docs/index.html` stays byte-identical.
-- `source/src/package.json` sets `{"type":"module"}` for ESM inside `source/src/`; root `source/` scripts use `.mjs`.
+- `source/package.json` sets `"type": "module"` for ESM across `source/` and `source/src/`; root `source/` scripts keep `.mjs`.
 - `main.js` captures `document.documentElement.outerHTML` at startup for "Save a copy" and namespaces `localStorage` by `baked.id`; keep `#saved` JSON script formatting intact.
 - `source/src/graphify-out/` holds a local AST code graph (gitignored); refresh it after code edits.
 

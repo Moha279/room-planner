@@ -38,7 +38,8 @@ function fromParts(g, parts) {
 }
 // Whatever was built, it ends up exactly as large as the sizes you typed, standing on the floor.
 export function snug(g, [w, d, h]) {
-  g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g, true), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), k = [w / s.x, h / s.y, d / s.z];
+  g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g, true); if (b.isEmpty()) return;
+  const s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), safeDiv = (a, denom) => (denom > 1e-6 ? a / denom : 1), k = [safeDiv(w, s.x), safeDiv(h, s.y), safeDiv(d, s.z)];
   g.scale.set(...k); g.position.set(-c.x * k[0], -b.min.y * k[1], -c.z * k[2]);
 }
 export function make(group, { type, size, color, color2, n, parts }) {

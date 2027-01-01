@@ -156,9 +156,11 @@ Requires Node.js 20+ (tested on Node 24).
 ```powershell
 cd source
 npm test
-npm run build
-node build.mjs ../docs/index.html
+npm run build:all
+npm run lint
 ```
+
+Or run all checks, builds, and lint in one step with `npm run verify`.
 
 - `npm test` runs all five pure-Node verification suites:
   - `check.mjs` — starter room geometry and sofa placement
@@ -166,7 +168,8 @@ node build.mjs ../docs/index.html
   - `check-sizes.mjs` — real `L / W / H` scaling across tight room configurations
   - `check-added.mjs` — own item validation, upgrades, part lists, and cutout logic
   - `check-ideas.mjs` — layout idea generation, door/radiator clearances, and reachability
-- `npm run build` outputs the standalone `room-redesign.html`; `node build.mjs ../docs/index.html` writes the synced copy in `docs/index.html`.
+- `npm run build:all` writes the standalone `room-redesign.html` and synced copy in `docs/index.html` (`npm run build` updates only `room-redesign.html`).
+- `npm run lint` runs syntax checks (`node --check`), pure-Node core isolation checks, DOM-XSS pattern checks, privacy checks, and bundle sync/CSP/OFL-1.1 checks.
 
 ---
 

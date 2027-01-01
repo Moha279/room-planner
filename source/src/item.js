@@ -61,8 +61,9 @@ Rules:
 - color is the real colour of that part in even daylight, as #rrggbb.
 - Use 10 to 80 parts. Include legs, arms, separate cushions, pillows, seams, handles and doors where the photos show them. Parts may touch or overlap a little, so there are no gaps.`;
 }
-const MAX_PHOTO_CHARS = 350_000, MAX_PHOTOS_CHARS = 1_500_000;
-function httpUrl(s) {
+export const MAX_PHOTO_CHARS = 350_000, MAX_PHOTOS_CHARS = 1_500_000;
+export const DATA_IMG_RE = /^data:image\/(png|webp|jpeg);base64,[\w+/=]+$/;
+export function httpUrl(s) {
   if (!s) return true;
   if (typeof s !== 'string' || s.length > 2048 || /\s/.test(s)) return false;
   try { const u = new URL(s); return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.'); } catch { return false; }
@@ -71,7 +72,7 @@ function httpUrl(s) {
 export function valid(r) {
   if (!r || !/^x[a-z0-9]{1,20}$/.test(r.id) || typeof r.name !== 'string' || !r.name.trim() || r.name.length > 40 || !Object.hasOwn(TYPES, r.type) || !TYPES[r.type][1].includes(r.kind)) return false;
   if (!three(r.size, .01, 4) || r.size[2] > 2.6 || ![r.color, r.color2].every(c => c == null || hex(c)) || !(r.n == null || (Number.isInteger(r.n) && num(r.n, 1, 8)))) return false;
-  if (!Array.isArray(r.photos) || r.photos.length > 6 || !r.photos.every(p => p && typeof p.img === 'string' && p.img.length <= MAX_PHOTO_CHARS && /^data:image\/(png|webp|jpeg);base64,[\w+/=]+$/.test(p.img) && Object.hasOwn(SIDES, p.side))) return false;
+  if (!Array.isArray(r.photos) || r.photos.length > 6 || !r.photos.every(p => p && typeof p.img === 'string' && p.img.length <= MAX_PHOTO_CHARS && DATA_IMG_RE.test(p.img) && Object.hasOwn(SIDES, p.side))) return false;
   if (r.photos.reduce((n, p) => n + p.img.length, 0) > MAX_PHOTOS_CHARS) return false;
   if (r.parts != null) try { checkParts(r.parts); } catch { return false; }
   return (r.price == null || num(r.price, 0, 99999)) && httpUrl(r.link);

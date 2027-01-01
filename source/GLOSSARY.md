@@ -25,7 +25,7 @@ The places of everything in the room, and which things are not in the room.
 _Avoid_: plan, redesign
 
 **Idea**:
-A new layout the page suggests, made only when the person asks for it. The fridge and the white wardrobe keep their places.
+A new layout the page suggests, made only when the person asks for it. The fridge and the tall wardrobe keep their places.
 _Avoid_: redesign, suggestion
 
 **Way**:
