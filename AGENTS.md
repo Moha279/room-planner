@@ -30,7 +30,14 @@ Offline, single-file 3D room planner built with Three.js and esbuild, shipping w
 - `source/src/graphify-out/` holds a local AST code graph (gitignored); refresh it after code edits.
 
 ## Agent skills
-<!-- Populated by /setup-matt-pocock-skills if this repo uses it. -->
+
+### Issue tracker
+
+GitHub Issues on `Moha279/room-planner` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context (`source/GLOSSARY.md` + `docs/adr/`). See `docs/agents/domain.md`.
 
 ## Working rules
 - Change code in small, tested steps; add or update assertions in `source/check*.mjs` for new core behavior and run `cd source && npm test` before finishing.
