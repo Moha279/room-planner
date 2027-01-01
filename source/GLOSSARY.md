@@ -14,7 +14,7 @@ _Avoid_: depth
 The size from the floor to the top of a piece.
 
 **Piece**:
-Furniture or another object from the photos of the real room.
+Furniture or another object from the demo studio.
 
 **Own item**:
 Something the person adds to the room themselves.

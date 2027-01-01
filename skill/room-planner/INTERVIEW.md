@@ -42,7 +42,7 @@ Cross-check at least two anchors per room before recording `guessed` sizes. Reco
 
 - Ask **1–2 concise rounds** of 5–8 grouped questions; fold answers into the Space Brief before asking follow-ups.
 - Skip every question already answered by a photo, floor plan sketch, or earlier message.
-- Lead with concrete guesses ("Looks like ~3.9 × 4.4 m with the door swinging inward on the bottom wall — close?") so the user can confirm quickly instead of measuring from scratch.
+- Lead with concrete guesses ("Looks like ~4.2 × 4.8 m with the door swinging inward on the bottom wall — close?") so the user can confirm quickly instead of measuring from scratch.
 
 ## 4. Branch-Specific Question Banks
 

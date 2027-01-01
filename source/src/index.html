@@ -186,7 +186,7 @@ input[type=color]{width:44px;height:44px;border:0;background:none;padding:2px}
 </style>
 </head>
 <body>
-<header><h1>Sample studio</h1><p>Move the furniture, add your own things, and walk through it.</p></header>
+<header><h1>Sample studio</h1><p>An imaginary studio layout — move the furniture, add your own things, and walk through it.</p></header>
 <main id="stage">
   <canvas id="view" role="img" aria-label="3D model of your room. Every piece is also listed as a button under My room."></canvas>
   <div id="labels" aria-hidden="true"></div><div id="gaps" aria-hidden="true"></div>
@@ -223,7 +223,7 @@ input[type=color]{width:44px;height:44px;border:0;background:none;padding:2px}
     <ul class="pieces"></ul>
     <h2>Your layouts</h2>
     <p>Save the room as it is now, try something else, and come back to it later.</p>
-    <form id="saveplan" class="save"><input class="field" name="n" maxlength="40" required aria-label="Name for this layout" placeholder="Name, for example Sofa by the window"><button class="btn">Save</button></form>
+    <form id="saveplan" class="save"><input class="field" name="n" maxlength="40" required aria-label="Name for this layout" placeholder="Name, for example Loveseat by the window"><button class="btn">Save</button></form>
     <ul id="plans" class="items"></ul>
     <button class="btn" id="reset">Reset to default layout</button>
     <h2>Wall colour</h2>
@@ -266,7 +266,7 @@ input[type=color]{width:44px;height:44px;border:0;background:none;padding:2px}
     <label>Name<input class="field" id="f-name" maxlength="40" required autocomplete="off"></label>
     <label>What is it?<select class="field" id="f-type"></select></label>
     <label id="kindrow">Where does it go?<select class="field" id="f-kind"></select></label>
-    <div class="three"><label>L<input class="field" id="f-l" aria-label="L, length in centimetres" type="number" inputmode="decimal" step="any" min="1" max="400" required></label><label>W<input class="field" id="f-w" aria-label="W, width in centimetres" type="number" inputmode="decimal" step="any" min="1" max="400" required></label><label id="rh">H<input class="field" id="f-h" aria-label="H, height in centimetres" type="number" inputmode="decimal" step="any" min="1" max="260" required></label></div>
+    <div class="three"><label>L<input class="field" id="f-l" aria-label="L, length in centimetres" type="number" inputmode="decimal" step="any" min="1" max="400" required></label><label>W<input class="field" id="f-w" aria-label="W, width in centimetres" type="number" inputmode="decimal" step="any" min="1" max="400" required></label><label id="rh">H<input class="field" id="f-h" aria-label="H, height in centimetres" type="number" inputmode="decimal" step="any" min="1" max="400" required></label></div>
     <p class="note" style="margin-top:0">In centimetres. <span id="lhint"></span></p>
     <div class="cols" style="margin-bottom:12px"><label><input type="color" id="f-color" value="#b98a5a">Main colour</label><label id="coltwo"><input type="color" id="f-color2" value="#b98a5a">Legs, handles or details</label></div>
     <label id="rn"><span id="ln"></span><input class="field" id="f-n" type="number" inputmode="numeric" step="1" min="1" max="8" placeholder="Follows the size"></label>
