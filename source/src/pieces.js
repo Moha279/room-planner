@@ -42,8 +42,8 @@ export function bed() { const g = G();
   soft(g, .74, .19, .44, M.duvet, 0, .5, -.76, .42, .7, .01);
   return g; }
 
-export function bedside() { const g = G(); box(g, .6, .025, .35, M.oak, 0, .675, 0); box(g, .6, .025, .35, M.oak, 0, 0, 0); for (const s of [-1, 1]) box(g, .02, .66, .35, M.oak, s * .29, .02, 0); box(g, .56, .65, .31, M.white, 0, .025, -.01);
-  for (const s of [-1, 1]) { box(g, .272, .636, .016, M.white, s * .139, .032, .158); box(g, .1, .016, .018, M.steel, s * .075, .6, .172); } return g; }
+export function bedside() { const g = G(); box(g, .55, .025, .35, M.oak, 0, .675, 0); box(g, .55, .025, .35, M.oak, 0, 0, 0); for (const s of [-1, 1]) box(g, .02, .66, .35, M.oak, s * .265, .02, 0); box(g, .51, .65, .31, M.white, 0, .025, -.01);
+  for (const s of [-1, 1]) { box(g, .247, .636, .016, M.white, s * .1265, .032, .158); box(g, .1, .016, .018, M.steel, s * .068, .6, .172); } return g; }
 
 const legs = (g, w, d, h, m) => { for (const a of [-1, 1]) for (const b of [-1, 1]) box(g, .045, h, .045, m, a * (w / 2 - .025), 0, b * (d / 2 - .025)); };
 export function tall() { const g = G(), h = 1.2; legs(g, .45, .39, h, M.honey); box(g, .4, h - .1, .33, M.honeyDark, 0, .08, -.01); box(g, .5, .03, .41, M.honey, 0, h, 0);
@@ -62,7 +62,7 @@ export function sideboard() { const g = G(), h = .585; legs(g, .8, .43, h, M.hon
   const gl = sub(g, -.24, h + .03, .02); cyl(gl, .07, .09, .025, M.black); cyl(gl, .012, .018, .1, M.black, 0, .02); const ball = mesh(gl, new THREE.SphereGeometry(.145, 40, 28), mat('#fff', { map: T.globeTex(), roughness: .45 }), 0, .255, 0); ball.rotation.set(0, 3.7, .4);
   g.userData.gl = gl; return g; }
 
-export function desk() { const g = G(); box(g, 1, .035, .6, M.white, 0, .705, 0, .006); for (const a of [-1, 1]) for (const b of [-1, 1]) cyl(g, .02, .02, .705, M.black, a * .44, 0, b * .24);
+export function desk() { const g = G(); box(g, 1.1, .035, .6, M.white, 0, .705, 0, .006); for (const a of [-1, 1]) for (const b of [-1, 1]) cyl(g, .02, .02, .705, M.black, a * .49, 0, b * .24);
   const mon = sub(g, -.12, .74, -.12); mon.rotation.y = .06; box(mon, .54, .33, .022, M.black, 0, .1, 0, .008); box(mon, .515, .29, .004, M.screen, 0, .125, .012, 0); box(mon, .04, .12, .03, M.black, 0, .01, -.02); box(mon, .22, .012, .16, M.black, 0, 0, 0);
   const lap = sub(g, .33, .74, -.14); lap.rotation.y = -.32; const bd = box(lap, .46, .018, .28, mat('#4a2f22', { roughness: .5 }), 0, .16, 0); bd.rotation.x = .32; for (const s of [-1, 1]) { const l = cyl(lap, .009, .009, .19, M.chrome, s * .18, 0, -.03); l.rotation.x = .1; }
   const lp = sub(lap, -.03, .19, .01); lp.rotation.x = .32; box(lp, .31, .012, .21, M.white, 0, 0, 0); const sc = sub(lp, 0, .01, -.105); sc.rotation.x = -.42; box(sc, .31, .2, .008, M.white, 0, 0, 0); box(sc, .295, .185, .004, M.screen, 0, .008, .005, 0);
@@ -75,9 +75,9 @@ export function chair() { const g = G(), accent = mat('#9e5a46', { roughness: .9
   const bk = sub(g, 0, .52, -.24); bk.rotation.x = -.13; soft(bk, .47, .62, .09, accent, 0, 0, -.012, .5, .45); soft(bk, .43, .59, .1, cloth, 0, .015, .008, .5, .45); box(g, .05, .2, .03, M.black, 0, .4, -.24);
   for (const s of [-1, 1]) { box(g, .035, .2, .04, M.black, s * .27, .44, 0); box(g, .07, .03, .26, M.black, s * .27, .64, .02, .014); } return g; }
 
-export function wardrobe() { const g = G(), W = 1.65, H = 1.7, cover = sub(g), line = mat('#15181a'), zip = mat('#d9d8d2');
+export function wardrobe() { const g = G(), W = 1.475, H = 1.7, cover = sub(g), line = mat('#15181a'), zip = mat('#d9d8d2'), sx = W / 1.65;
   box(cover, W, H, .44, M.grey, 0, 0, 0, .02); box(cover, W + .02, .11, .46, M.grey, 0, H - .11, 0, .015); box(cover, W + .025, .014, .465, line, 0, H - .12, 0, .002);
-  for (const x of [-.71, -.45, -.33, .33, .45, .7]) { box(cover, .034, H - .12, .008, line, x, 0, .222, .002); box(cover, .012, H - .14, .006, zip, x + .004, .01, .228, .001); }
+  for (const x0 of [-.71, -.45, -.33, .33, .45, .7]) { const x = x0 * sx; box(cover, .034, H - .12, .008, line, x, 0, .222, .002); box(cover, .012, H - .14, .006, zip, x + .004, .01, .228, .001); }
   cover.children.forEach(c => { c.geometry = c.geometry.clone(); const p = c.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) + c.position.y, x = p.getX(i) + c.position.x; p.setX(i, p.getX(i) - (y / H) * .06); p.setY(i, p.getY(i) - (y / H) * (.03 + .03 * Math.sin((x / W + .5) * 5))); p.setZ(i, p.getZ(i) + (y / H) * .03); } c.geometry.computeVertexNormals(); });
   return g; }
 
@@ -89,7 +89,7 @@ export function rail() { const g = G(); const w = .49; for (const s of [-1, 1]) 
 export function hamper() { const g = G(); box(g, .37, .48, .37, mat('#fff', { map: T.quatrefoilTex(), roughness: .95 }), 0, 0, 0, .02); box(g, .378, .19, .378, M.linen, 0, .475, 0, .02); box(g, .33, .004, .33, mat('#a8a296'), 0, .663, 0, 0); for (const s of [-1, 1]) { const t = mesh(g, new THREE.TorusGeometry(.075, .01, 8, 20, Math.PI), M.linen, 0, .55, s * .192); t.rotation.z = Math.PI; } return g; }
 export function corner() { const g = G(); box(g, .42, .42, .42, M.dark, 0, 0, 0, .006); box(g, .38, .12, .012, M.black, 0, .27, .211); box(g, .1, .012, .014, M.steelDark, 0, .33, .22); return g; }
 export function lamp(shade) { const g = G(); cyl(g, .012, .012, .12, M.white, 0, 0); cyl(g, .05, .055, .012, M.white); const s = mesh(g, new THREE.CylinderGeometry(.055, .085, .12, 28, 1, true), shade, 0, .19, 0); s.castShadow = false; return g; }
-export function rug() { const g = G(); const m = mat('#fff', { map: T.rugTex(), roughness: 1 }); const r = mesh(g, new THREE.BoxGeometry(1.2, .009, 1.8), [m, m, m, m, m, m].map((k, i) => i === 2 ? m : mat('#2a2d30')), 0, .005, 0); r.castShadow = false; return g; }
+export function rug() { const g = G(); const m = mat('#fff', { map: T.rugTex(), roughness: 1 }); const r = mesh(g, new THREE.BoxGeometry(1.3, .009, 1.9), [m, m, m, m, m, m].map((k, i) => i === 2 ? m : mat('#2a2d30')), 0, .005, 0); r.castShadow = false; return g; }
 export function matFlat(l) { const g = G(), teal = mat('#1f6b78', { roughness: 1 }), inner = mat('#2f8390', { roughness: 1 }), fr = mat('#175561', { roughness: 1 }); box(g, .68, .009, l, teal, 0, .012, 0, .002); box(g, .54, .002, l - .2, inner, 0, .0205, 0, 0); for (const s of [-1, 1]) for (let i = 0; i < 26; i++) box(g, .008, .004, .05, fr, -.32 + i * .0256, .012, s * (l / 2 + .024), 0); g.traverse(o => o.castShadow = false); return g; }
 export function picture() { const g = G(); for (const [w, h, x, y] of [[1, .025, 0, .3375], [1, .025, 0, -.3375], [.025, .7, .4875, 0], [.025, .7, -.4875, 0]]) box(g, w, h, .03, M.black, x, y - h / 2, 0, .003); box(g, .96, .66, .008, mat('#c9c4b8'), 0, -.33, -.006, 0); const print = sub(g, 0, 0, .002); box(print, .94, .64, .004, mat('#efeadf'), 0, -.32, 0, 0); const p = mesh(print, new THREE.PlaneGeometry(.68, .43), mat('#fff', { map: T.harbourTex(), roughness: .6 }), 0, .01, .0035); p.castShadow = false; g.userData.print = print; return g; }
 // Two-seat matte teal lounge sofa with rolled seat edges folding into the arms.

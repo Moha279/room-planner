@@ -6,11 +6,17 @@ data/
 **/graphify-out/
 .claude/session-summaries/
 
-# Logs, OS metadata, and editor noise
+# Logs, OS metadata, secrets, and editor noise
 *.log
 .DS_Store
 Thumbs.db
 desktop.ini
+.env
+.env.*
+*.pem
+*.key
+.vscode/
+.idea/
 
 # Temporary capture frames and scratch artifacts
 _tmp_capture/

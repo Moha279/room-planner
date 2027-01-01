@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none';">
 <title>Sample studio — 3D room planner</title>
 <meta name="description" content="Offline single-file 3D room planner built with Three.js. Move furniture with live clearance gaps, check the way from the door, try layout ideas, add your own items from photos, and walk inside.">
 <meta name="theme-color" content="#1d5263">
@@ -23,7 +23,7 @@
 html,body{margin:0;height:100%}
 body.wide{grid-template-columns:minmax(0,1fr)!important}body.wide>:is(header,aside){display:none}
 body{font:400 16px/1.5 "Familjen Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--paper);display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 384px;height:100dvh;overflow:hidden}
-button,input{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 #stage{user-select:none;-webkit-user-select:none;grid-area:1/1/3/2;position:relative;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2));min-width:0}
@@ -40,7 +40,7 @@ header p{margin:0;line-height:1.4;color:var(--soft)}
 .dock{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);width:min(760px,calc(100% - 40px));display:grid;grid-template-columns:minmax(0,1fr);gap:12px;background:var(--paper);border-radius:14px;padding:14px 18px 16px}
 .dock>*{min-width:0}
 .opts{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;align-items:center}
-.opts #more{width:40px;height:40px;border:0}
+.opts #more{width:44px;height:44px;border:0}
 .set{position:relative;display:flex;border:0;margin:0;padding:0;gap:2px;background:var(--wash);border-radius:9px;min-width:0}
 .set button,.set label>span{display:block;border:0;background:none;border-radius:9px;padding:8px 10px;font-size:.9375rem;line-height:1.3;color:var(--soft);cursor:pointer;white-space:nowrap}
 .set button:hover,.set label:hover>span{color:var(--ink)}
@@ -53,7 +53,7 @@ header p{margin:0;line-height:1.4;color:var(--soft)}
 #card p{margin:0 0 .6rem}
 #card .moved{color:var(--soft);font-size:.9375rem}
 .shots{display:flex;gap:6px;overflow-x:auto}.shots img{height:92px;max-width:none;border-radius:8px;background:var(--wash);object-fit:contain}
-#card .x{position:absolute;right:8px;top:8px;width:40px;height:40px;border:0;background:none;display:grid;place-items:center;border-radius:8px}
+#card .x{position:absolute;right:8px;top:8px;width:44px;height:44px;border:0;background:none;display:grid;place-items:center;border-radius:8px}
 #card .x:hover{background:var(--wash)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:.8rem}
 .btn:disabled{opacity:.45;cursor:default;background:var(--paper);color:var(--petrol)}
@@ -92,6 +92,8 @@ kbd{font:600 .75rem/1 inherit;font-family:inherit;border:1px solid currentColor;
 #pad button:active{background:var(--petrol);color:#fff}
 #pad svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .btn{border:1.5px solid var(--petrol);background:var(--paper);color:var(--petrol);border-radius:8px;padding:7px 12px;font-weight:600;font-size:.9375rem}
+a.btn{text-decoration:none;display:inline-flex;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 .btn:hover{background:var(--petrol);color:#fff}
 aside{position:relative;overflow:auto;padding:0 26px 32px;border-left:1px solid var(--line)}
 [role=tablist]{position:sticky;top:0;background:var(--paper);display:flex;justify-content:space-between;gap:10px;padding-top:8px;margin-bottom:20px;border-bottom:1px solid var(--line);z-index:1}
@@ -114,7 +116,7 @@ aside p{margin:0 0 .8rem}
 .save{display:flex;gap:8px}
 .save input{flex:1;min-width:0}
 .field{height:44px;border:1.5px solid #7d949c;border-radius:8px;padding:0 10px;background:var(--paper);width:100%}
-dialog{border:0;border-radius:16px;padding:22px;width:min(780px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:var(--ink);overflow:auto}
+dialog{border:0;border-radius:16px;padding:22px;width:min(780px,calc(100vw - 24px));max-height:calc(100dvh - 24px);color:var(--ink);overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:rgb(9 29 37/.6)}
 dialog h2{margin:0 0 14px;font-size:1.375rem;letter-spacing:-.01em}
 .make{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
@@ -157,7 +159,7 @@ dialog h2{margin:0 0 14px;font-size:1.375rem;letter-spacing:-.01em}
 .use{position:sticky;bottom:-32px;background:var(--paper);padding:12px 0;border-top:1px solid var(--line);margin-top:12px}
 #fit:not(:empty){background:var(--wash);border-radius:10px;padding:12px 14px;margin-bottom:1.2rem;scroll-margin-top:80px}
 #fit p{margin:0}#fit p+p{margin-top:.6rem}
-input[type=color]{width:44px;height:40px;border:0;background:none;padding:2px}
+input[type=color]{width:44px;height:44px;border:0;background:none;padding:2px}
 .note{color:var(--soft);font-size:.9375rem}
 .fallback{display:none}
 .no3d .fallback{display:block;position:absolute;left:28px;right:28px;top:45%;max-width:32rem}
@@ -177,7 +179,7 @@ input[type=color]{width:44px;height:40px;border:0;background:none;padding:2px}
  #stage #card{top:auto;bottom:118px;left:10px;right:10px;width:auto;max-height:42%;padding:12px 16px}
  #stage:has(#card:not([hidden])) .opts{display:none}
  #tools{left:10px;right:10px;top:10px}#hint{top:64px}.wide #stage{height:100svh}
- .make{grid-template-columns:minmax(0,1fr);gap:8px}#pic{height:190px}dialog{padding:16px}
+ .make{grid-template-columns:minmax(0,1fr);gap:8px}#pic{height:190px}dialog{padding:16px}.make textarea.field{font-size:1rem}
  .use{bottom:0}
  aside{border:0;overflow:visible;padding:0 18px 32px}
 }
@@ -189,17 +191,17 @@ input[type=color]{width:44px;height:40px;border:0;background:none;padding:2px}
   <canvas id="view" role="img" aria-label="3D model of your room. Every piece is also listed as a button under My room."></canvas>
   <div id="labels" aria-hidden="true"></div><div id="gaps" aria-hidden="true"></div>
   <p class="fallback">Your browser could not start 3D graphics. Turn on hardware acceleration, or open this file in Chrome, Edge or Firefox.</p>
-  <div id="tools"><button class="btn main" id="move" aria-pressed="false" aria-keyshortcuts="M"><span>Move furniture</span><kbd aria-hidden="true">M</kbd></button><button class="btn main" id="undo" hidden disabled>Undo</button><button class="btn main" id="add" aria-keyshortcuts="I">Add item<kbd aria-hidden="true">I</kbd></button><button class="icon" id="help" aria-label="Keys and mouse" title="Keys and mouse (?)" aria-keyshortcuts="?"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.6 2.5c-1 .7-1.6 1.2-1.6 2.5M12 17.6v.1"/></svg></button><button class="icon" id="full" aria-pressed="false" aria-label="Full view, hide the side panel" title="Full view"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button></div>
+  <div id="tools"><button class="btn main" id="move" aria-pressed="false" aria-keyshortcuts="M"><span>Move furniture</span><kbd aria-hidden="true">M</kbd></button><button class="btn main" id="undo" hidden disabled>Undo</button><button class="btn main" id="add" aria-keyshortcuts="I">Add item<kbd aria-hidden="true">I</kbd></button><button class="icon" id="help" aria-label="Keys and mouse" title="Keys and mouse (?)" aria-keyshortcuts="?"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.6 2.5c-1 .7-1.6 1.2-1.6 2.5M12 17.6v.1"/></svg></button><button class="icon" id="full" aria-pressed="false" aria-label="Full view, hide the side panel" title="Full view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button></div>
   <section id="card" aria-live="polite" hidden></section>
   <p id="hint" role="status" hidden></p>
   <div class="dock">
-    <div id="pad" role="group" aria-label="Walk"><button data-k="turnL" aria-label="Turn left"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h9a6 6 0 0 1 0 12h-2"/></svg></button><button data-k="go" aria-label="Walk forward"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button data-k="turnR" aria-label="Turn right"><svg viewBox="0 0 24 24"><path d="m16 5 4 4-4 4M20 9h-9a6 6 0 0 0 0 12h2"/></svg></button><button data-k="left" aria-label="Step left"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><button data-k="back" aria-label="Walk backward"><svg viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button><button data-k="right" aria-label="Step right"><svg viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button></div>
+    <div id="pad" role="group" aria-label="Walk"><button data-k="turnL" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h9a6 6 0 0 1 0 12h-2"/></svg></button><button data-k="go" aria-label="Walk forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button data-k="turnR" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 5 4 4-4 4M20 9h-9a6 6 0 0 0 0 12h2"/></svg></button><button data-k="left" aria-label="Step left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><button data-k="back" aria-label="Walk backward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button><button data-k="right" aria-label="Step right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button></div>
     <div id="bar"></div>
     <div id="spots" class="set extra" role="group" aria-label="Stand at"><button data-view="door">Door</button><button data-view="bed">Bed</button><button data-view="desk">Desk</button><button data-view="window">Window</button></div>
     <div class="opts">
       <div class="set" role="group" aria-label="Viewpoint"><button data-view="room">Room</button><button data-view="other">Other side</button><button data-view="plan">Floor plan</button><button id="inside" aria-pressed="false">Walk inside</button></div>
       <fieldset class="set extra"><legend class="vh">Time of day</legend><label><input type="radio" autocomplete="off" name="mode" value="day" checked><span>Day</span></label><label><input type="radio" autocomplete="off" name="mode" value="evening"><span>Evening</span></label><label><input type="radio" autocomplete="off" name="mode" value="night"><span>Night</span></label></fieldset>
-      <button id="more" class="icon" aria-expanded="true" aria-label="More controls" title="More or fewer controls"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button id="more" class="icon" aria-expanded="true" aria-label="More controls" title="More or fewer controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
   </div>
 </main>

@@ -60,7 +60,8 @@ export function restore(saved, hung = ['picture']) {
   return { mine, shifted, stuck };
 }
 // A layout saved when this page still suggested one: write out every place, so nothing you see today jumps.
-export function fromOld({ matOpen, ...saved }, own) {
+export function fromOld(raw, own) {
+  const { matOpen, ...saved } = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const s = full(own), out = { ...saved }; for (const id in OLD) out[id] ||= moved(OLD[id], BASE[id].size, s[id], GUESS.room, s.room);
   out.picture ||= ['W', out.bed[1], 1.78]; if (matOpen) out.mat = matOpen;
   return { ...out, away: [...(Array.isArray(saved.away) ? saved.away : []), 'rail', 'sofa', ...(matOpen ? [] : ['mat'])] };

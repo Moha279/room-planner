@@ -1,20 +1,27 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { ROOM, WIN, PILLAR, DOOR, LAYOUT, OLD } from './layout.js';
+import { ROOM, WIN, RADIATOR, PILLAR, DOOR, LAYOUT, OLD } from './layout.js';
 import * as A from './arrange.js';
 import { GUESS, BASE, limit, clean, full, applySizes, restore, moved, fits, fromOld } from './sizes.js';
 import * as T from './textures.js';
 import * as P from './pieces.js';
 import { build, WOOD } from './added.js';
-import { TYPES, PLACES, SIDES, BOXY, guess, lengthwise, lwh, upgrade, valid, readParts, question } from './item.js';
+import { TYPES, PLACES, SIDES, BOXY, guess, lengthwise, lwh, upgrade, valid, readParts, question, httpUrl, MAX_PHOTO_CHARS, DATA_IMG_RE } from './item.js';
 import { cut, plainColour, bounds, tones } from './cutout.js';
 import { NAMES } from './content.js';
 import { walkable, cutOff, gaps, idea } from './ideas.js';
 const { box, cyl, mesh, mat, wavy, soft, M } = P;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const PAGE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML; // the untouched page, for "Save a copy"
-const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const safeHex = (c, d) => (typeof c === 'string' && /^#[0-9a-f]{3,6}$/i.test(c) ? c : d);
+const safeDataImg = s => (typeof s === 'string' && DATA_IMG_RE.test(s) ? s : '');
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const svgEl = (tag, attrs = {}) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
+const svgIcon = (d, size = 22) => { const s = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', width: size, height: size }); s.append(svgEl('path', { d })); return s; };
+const toolBtn = (act, label, d) => { const b = el('button', 'icon'); b.dataset.act = act; b.setAttribute('aria-label', label); b.title = label; b.append(svgIcon(d)); return b; };
+const fillSelect = (node, pairs) => node.replaceChildren(...pairs.map(([v, label]) => { const o = el('option', '', label); o.value = v; return o; }));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = v => Math.min(1, Math.max(0, v)), mix = (a, b, k) => a + (b - a) * k;
 
@@ -25,56 +32,79 @@ catch (e) { document.body.classList.add('no3d'); }
 
 /* ---------- side panel: works even without 3D ---------- */
 // A saved copy carries its own data and its own name in the browser storage, so two copies never overwrite each other.
-const baked = (() => { try { return JSON.parse($('#saved').textContent); } catch { return {}; } })(), KEY = 'room-' + (/^\w+$/.test(baked.id || '') ? baked.id + '-' : ''), mem = baked.data || {};
+const baked = (() => { try { const raw = JSON.parse($('#saved').textContent); return isObj(raw) ? raw : {}; } catch { return {}; } })(), KEY = 'room-' + (/^\w+$/.test(baked.id || '') ? baked.id + '-' : ''), mem = isObj(baked.data) ? baked.data : {};
 const store = {
-  get: k => { try { const v = localStorage.getItem(KEY + k); if (v) return JSON.parse(v) || {}; } catch {} return structuredClone(mem[k] || {}); },
+  get: k => { try { const v = localStorage.getItem(KEY + k); if (v) { const parsed = JSON.parse(v); return isObj(parsed) || Array.isArray(parsed) || typeof parsed === 'number' ? parsed : {}; } } catch {} return structuredClone(mem[k] ?? {}); },
+  obj: k => { const v = store.get(k); return isObj(v) ? v : {}; },
   set: (k, v) => { mem[k] = v; try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch { return false; } },
 };
-const look = store.get('look'), oldLook = k => (typeof look[k] === 'string' ? look[k] : '');
+const canSave = (() => { try { localStorage.setItem(KEY + 'test', '1'); localStorage.removeItem(KEY + 'test'); return true; } catch { return false; } })();
+const look = store.obj('look'), oldLook = k => (typeof look[k] === 'string' ? look[k] : '');
 let mode = ['day', 'evening', 'night'].includes(look.mode) ? look.mode : 'day', scheme = ['petrol', 'olive', 'none', 'own'].includes(look.scheme) ? look.scheme : 'none';
 if (scheme === 'petrol' && store.get('v') !== 3) scheme = 'none'; // petrol was the old suggestion, not a choice
 const ownColour = /^#[0-9a-f]{6}$/i.test(oldLook('color')) ? look.color : '#a65f4b', saveLook = () => store.set('look', { mode, scheme, color: $('#owncolor').value });
 $('#owncolor').value = ownColour; for (const [n, v] of [['mode', mode], ['scheme', scheme]]) $(`input[name=${n}][value=${v}]`).checked = true;
 // Real sizes go in before anything is built, so the whole room follows them.
-const ownSizes = clean(store.get('sizes')), SIZE = full(ownSizes), measured = Object.keys(ownSizes).length > 0, fitted = applySizes(ownSizes), { W, L, H } = ROOM;
+const ownSizes = clean(store.obj('sizes')), SIZE = full(ownSizes), measured = Object.keys(ownSizes).length > 0, fitted = applySizes(ownSizes), { W, L, H } = ROOM;
+const wx1 = Math.min(Math.max(.1, WIN.x1), W - .5), wx2 = Math.max(wx1 + .4, Math.min(WIN.x2, W - .1)), wy1 = WIN.y1, wy2 = Math.min(WIN.y2, H - .1);
 // Items you added yourself. item.js says what is in one.
 let added = store.get('added'); added = Array.isArray(added) ? added.map(upgrade).filter(valid) : [];
 const recordOf = id => added.find(a => a.id === id), hung = () => ['picture', ...added.filter(a => a.kind === 'wall').map(a => a.id)], isWall = id => hung().includes(id);
-function enroll(a) { NAMES[a.id] = esc(a.name); if (a.kind !== 'wall') { const at = Array.isArray(a.at) && a.at.length === 3 && a.at.every(Number.isFinite) ? a.at : [W / 2, L * .7, 0]; A.enlist(a.id, { size: a.size.slice(0, 2), home: at, flat: a.kind !== 'floor' }); } }
+function enroll(a) { NAMES[a.id] = a.name; if (a.kind !== 'wall') { const at = Array.isArray(a.at) && a.at.length === 3 && a.at.every(Number.isFinite) ? a.at : [W / 2, L * .7, 0]; A.enlist(a.id, { size: a.size.slice(0, 2), home: at, flat: a.kind !== 'floor' }); } }
 added.forEach(enroll);
-{ // a layout from before the time-lapse was removed becomes a complete one, so nothing jumps
+{ // migrate layouts saved by an earlier schema so nothing jumps
   const had = k => { try { return localStorage.getItem(KEY + k) !== null; } catch { return false; } };
-  if (had('layout') && !had('v')) { store.set('layout', fromOld(store.get('layout'), ownSizes)); const l = store.get('plans').list; if (Array.isArray(l)) store.set('plans', { list: l.filter(p => p?.mine).map(p => ({ ...p, mine: fromOld(p.mine, ownSizes) })) }); }
+  if (had('layout') && !had('v')) {
+    store.set('layout', fromOld(store.obj('layout'), ownSizes));
+    const l = store.obj('plans').list;
+    if (Array.isArray(l)) store.set('plans', { list: l.filter(p => isObj(p) && isObj(p.mine)).map(p => ({ ...p, mine: fromOld(p.mine, ownSizes) })) });
+  }
   store.set('v', 3);
 }
-const restored = restore(store.get('layout'), hung()), out = id => !!mine.away?.includes(id); let mine = restored.mine;
+const restored = restore(store.obj('layout'), hung()), out = id => !!mine.away?.includes(id); let mine = restored.mine;
 
 const tabs = $$('[role=tab]');
 const openTab = b => tabs.forEach(x => { const on = x === b; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = !on; });
 tabs.forEach((b, i) => { b.onclick = () => openTab(b); b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; openTab(n); n.focus(); } }; });
 
 /* ---------- real sizes ---------- */
-const field = (id, i, name) => { const [a, b] = limit(id, i), v = ownSizes[id]?.[i], n = m => +(m * 100).toFixed(1); return `<input type="number" inputmode="decimal" step="any" autocomplete="off" min="${n(a)}" max="${n(b)}" data-id="${id}" data-i="${i}" placeholder="${n(GUESS[id][i])}" value="${v ? n(v) : ''}" aria-label="${name} in centimetres, my guess is ${n(GUESS[id][i])}">`; };
-$('#roomsizes').innerHTML = [['room', 0, 'Width, left wall to right wall'], ['room', 1, 'Length, window to door'], ['room', 2, 'Height'], ['column', 0, 'Chimney column, how far it sticks out'], ['column', 1, 'Chimney column, how long it is']].map(([id, i, name]) => `<tr><th scope="row">${name}</th><td>${field(id, i, name)}</td></tr>`).join('');
+const sizeField = (id, i, name) => {
+  const [a, b] = limit(id, i), v = ownSizes[id]?.[i], n = m => String(+(m * 100).toFixed(1));
+  const inp = el('input'); inp.type = 'number'; inp.inputMode = 'decimal'; inp.step = 'any'; inp.autocomplete = 'off';
+  inp.min = n(a); inp.max = n(b); inp.dataset.id = id; inp.dataset.i = String(i);
+  inp.placeholder = n(GUESS[id][i]); inp.value = v ? n(v) : '';
+  inp.setAttribute('aria-label', `${name} in centimetres, my guess is ${n(GUESS[id][i])}`);
+  return inp;
+};
+$('#roomsizes').replaceChildren(...[['room', 0, 'Width, left wall to right wall'], ['room', 1, 'Length, window to door'], ['room', 2, 'Height'], ['column', 0, 'Chimney column, how far it sticks out'], ['column', 1, 'Chimney column, how long it is']].map(([id, i, name]) => {
+  const tr = el('tr'), th = el('th', '', name), td = el('td'); th.scope = 'row'; td.append(sizeField(id, i, name)); tr.append(th, td); return tr;
+}));
 const ORDER = id => lengthwise(id) ? [1, 0, 2] : [0, 1, 2]; // L, W, H as places in the stored size
-$('#piecesizes').innerHTML = Object.keys(BASE).map(id => `<tr><th scope="row">${NAMES[id]}</th>${ORDER(id).map((i, k) => `<td>${GUESS[id][i] ? field(id, i, `${NAMES[id]} ${['length', 'width', 'height'][k]}`) : ''}</td>`).join('')}</tr>`).join('');
+$('#piecesizes').replaceChildren(...Object.keys(BASE).map(id => {
+  const tr = el('tr'), th = el('th', '', NAMES[id]); th.scope = 'row'; tr.append(th);
+  ORDER(id).forEach((i, k) => { const td = el('td'); if (GUESS[id][i]) td.append(sizeField(id, i, `${NAMES[id]} ${['length', 'width', 'height'][k]}`)); tr.append(td); });
+  return tr;
+}));
 const madeRoom = [...fitted.shifted.filter(m => !restored.mine[m.id]), ...restored.shifted];
 function fitReport(mine, went) { // does the layout on screen fit the real sizes, and what had to move for it
   if (!measured && !resized) return;
   const here = A.SOLID.filter(id => !out(id)), s = Object.fromEntries(here.map(id => [id, mine[id] || LAYOUT[id].home])), stuck = here.filter(id => !fits(id, s[id], s)), name = id => NAMES[id], bad = [...new Set(A.warnings(s).map(w => w.text))];
-  $('#fit').innerHTML = (stuck.length ? `<p class="warn">No free place for: ${stuck.map(name).join(', ')}. It overlaps something now. Move or turn other pieces to make room.</p>` : `<p><b>${bad.length ? 'Every piece has a place, but check this:' : 'Everything fits.'}</b></p>`)
-    + bad.map(w => `<p class="warn">${w}</p>`).join('')
-    + (went.length ? `<p>Moved to make room: ${went.map(m => `${name(m.id)} (${m.by < 1 ? Math.round(m.by * 100) + ' cm' : m.by.toFixed(1) + ' m'})`).join(', ')}.</p>` : '');
+  const nodes = [];
+  if (stuck.length) nodes.push(el('p', 'warn', `No free place for: ${stuck.map(name).join(', ')}. It overlaps something now. Move or turn other pieces to make room.`));
+  else { const p = el('p'); p.append(el('b', '', bad.length ? 'Every piece has a place, but check this:' : 'Everything fits.')); nodes.push(p); }
+  for (const w of bad) nodes.push(el('p', 'warn', w));
+  if (went.length) nodes.push(el('p', '', `Moved to make room: ${went.map(m => `${name(m.id)} (${m.by < 1 ? Math.round(m.by * 100) + ' cm' : m.by.toFixed(1) + ' m'})`).join(', ')}.`));
+  $('#fit').replaceChildren(...nodes);
 }
 $('#sizes').addEventListener('submit', e => {
   e.preventDefault(); const typed = {};
   for (const f of $$('#sizes input')) if (f.value !== '') (typed[f.dataset.id] ||= [])[f.dataset.i] = f.valueAsNumber / 100;
-  const next = clean(typed), to = full(next), layout = store.get('layout'), plans = store.get('plans');
-  for (const l of [layout, ...(plans.list || []).map(p => p.mine)]) for (const id in LAYOUT) if (l[id]) l[id] = moved(l[id], SIZE[id] || LAYOUT[id].size, to[id] || LAYOUT[id].size, SIZE.room, to.room); // your own places keep their distance to the wall too
-  if (!store.set('sizes', next)) { $('#fit').innerHTML = '<p class="warn">Your browser does not let this file save anything, so the sizes cannot be used. Open the file in Chrome or Edge, outside a private window.</p>'; $('#fit').focus(); return; }
-  store.set('layout', layout); store.set('plans', plans); store.set('resized', { now: true }); location.reload(); // shortcut: the room is rebuilt from scratch, change to a live rebuild if the short flash annoys
+  const next = clean(typed), to = full(next), layout = store.obj('layout'), pr = store.obj('plans'), plansList = Array.isArray(pr.list) ? pr.list : [], plans = { list: plansList };
+  for (const l of [layout, ...plansList.filter(p => isObj(p) && isObj(p.mine)).map(p => p.mine)]) for (const id in LAYOUT) if (l[id]) l[id] = moved(l[id], SIZE[id] || LAYOUT[id].size, to[id] || LAYOUT[id].size, SIZE.room, to.room); // your own places keep their distance to the wall too
+  if (!store.set('sizes', next) || !store.set('layout', layout) || !store.set('plans', plans) || !store.set('resized', { now: true })) { $('#fit').replaceChildren(el('p', 'warn', 'Your browser could not save these sizes. Free up storage or open the file in Chrome or Edge outside a private window.')); $('#fit').focus(); return; }
+  location.reload(); // shortcut: the room is rebuilt from scratch, change to a live rebuild if the short flash annoys
 });
-const resized = store.get('resized').now; store.set('resized', {});
+const resized = !!store.obj('resized').now; store.set('resized', {});
 fitReport(restored.mine, madeRoom);
 if (resized) { openTab($('#t4')); $('#fit').focus({ preventScroll: true }); $('#fit').scrollIntoView({ block: 'nearest' }); }
 if (renderer) start();
@@ -93,21 +123,21 @@ box(scene, W + .2, .1, L + .35, mat('#8b6a49'), W / 2, -.102, L / 2 - .075, .01)
 { const f = mesh(scene, new THREE.PlaneGeometry(W, L), mat('#fff', { map: T.floorTex(), roughness: .48 }), W / 2, 0, L / 2); f.rotation.x = -Math.PI / 2; f.castShadow = false; }
 { // window wall
   const g = wall('N').shell, s = new THREE.Shape([[-.1, 0], [W + .1, 0], [W + .1, H], [-.1, H]].map(p => new THREE.Vector2(...p)));
-  s.holes.push(new THREE.Path([[WIN.x1, WIN.y1], [WIN.x1, WIN.y2], [WIN.x2, WIN.y2], [WIN.x2, WIN.y1]].map(p => new THREE.Vector2(...p))));
+  s.holes.push(new THREE.Path([[wx1, wy1], [wx1, wy2], [wx2, wy2], [wx2, wy1]].map(p => new THREE.Vector2(...p))));
   const m = wallMat(); m.bumpMap = plaster.clone(); m.bumpMap.repeat.set(1, 1); mesh(g, new THREE.ExtrudeGeometry(s, { depth: .25, bevelEnabled: false }), m, 0, 0, -.25);
-  const ww = WIN.x2 - WIN.x1, hh = WIN.y2 - WIN.y1, cx = (WIN.x1 + WIN.x2) / 2, fz = -.2, fm = M.white;
-  for (const [w, h, x, y] of [[ww, .06, cx, WIN.y1], [ww, .06, cx, WIN.y2 - .06], [.06, hh, WIN.x1 + .03, WIN.y1], [.06, hh, WIN.x2 - .03, WIN.y1], [.11, hh, cx, WIN.y1]]) box(g, w, h, .06, fm, x, y, fz, .006);
-  for (const s of [-1, 1]) { for (const e of [-1, 1]) box(g, .045, hh - .1, .05, fm, cx + s * ww / 4 + e * (ww / 4 - .065), WIN.y1 + .05, fz + .012); box(g, .02, .1, .03, M.steel, cx + s * .03, 1.5, fz + .06); }
-  box(g, ww + .1, .035, .32, M.white, cx, WIN.y1 - .035, -.08);
-  const radW = ww - .28, radStart = cx - radW / 2, fins = Math.max(12, Math.floor(radW / .0385));
-  for (let i = 0; i < fins; i++) box(g, .031, .56, .07, M.offwhite, radStart + i * (radW / fins), .16, .085, .012);
-  box(g, radW, .02, .1, M.offwhite, cx, .72, .085);
-  const rod = cyl(g, .013, .013, ww + .76, M.steelDark, cx, 0, .09), rodY = Math.min(2.38, H - .06); rod.rotation.z = Math.PI / 2; rod.position.y = rodY;
-  for (const x of [WIN.x1 - .12, WIN.x2 + .12]) wavy(g, .26, rodY - .04, M.linen, x, .05, .1, 5, .035);
+  const ww = wx2 - wx1, hh = wy2 - wy1, cx = (wx1 + wx2) / 2, fz = -.2, fm = M.white;
+  for (const [w, h, x, y] of [[ww, .06, cx, wy1], [ww, .06, cx, wy2 - .06], [.06, hh, wx1 + .03, wy1], [.06, hh, wx2 - .03, wy1], [.11, hh, cx, wy1]]) box(g, w, h, .06, fm, x, y, fz, .006);
+  for (const s of [-1, 1]) { for (const e of [-1, 1]) box(g, .045, hh - .1, .05, fm, cx + s * ww / 4 + e * (ww / 4 - .065), wy1 + .05, fz + .012); box(g, .02, .1, .03, M.steel, cx + s * .03, Math.min(1.5, wy2 - .2), fz + .06); }
+  box(g, ww + .1, .035, .32, M.white, cx, wy1 - .035, -.08);
+  const radX1 = Math.max(wx1, RADIATOR.x1), radX2 = Math.min(wx2, Math.max(radX1 + .2, RADIATOR.x2)), radW = radX2 - radX1, radCx = (radX1 + radX2) / 2, fins = Math.max(12, Math.floor(radW / .0385));
+  for (let i = 0; i < fins; i++) box(g, .031, .56, .07, M.offwhite, radX1 + i * (radW / fins), .16, RADIATOR.w / 2, .012);
+  box(g, radW, .02, RADIATOR.w, M.offwhite, radCx, .72, RADIATOR.w / 2);
+  const rod = cyl(g, .013, .013, Math.min(W, ww + .76), M.steelDark, cx, 0, .09), rodY = Math.min(2.38, H - .06); rod.rotation.z = Math.PI / 2; rod.position.y = rodY;
+  for (const x of [Math.max(.14, wx1 - .12), Math.min(W - .14, wx2 + .12)]) wavy(g, .26, rodY - .04, M.linen, x, .05, .1, 5, .035);
   box(g, W, .07, .014, skirt, W / 2, 0, .007, .003);
 }
-const sky = new THREE.Mesh(new THREE.PlaneGeometry(WIN.x2 - WIN.x1, WIN.y2 - WIN.y1), new THREE.MeshBasicMaterial({ toneMapped: false }));
-sky.position.set((WIN.x1 + WIN.x2) / 2, (WIN.y1 + WIN.y2) / 2, -.235); wall('N').shell.add(sky);
+const sky = new THREE.Mesh(new THREE.PlaneGeometry(wx2 - wx1, wy2 - wy1), new THREE.MeshBasicMaterial({ toneMapped: false }));
+sky.position.set((wx1 + wx2) / 2, (wy1 + wy2) / 2, -.235); wall('N').shell.add(sky);
 const skies = {}, setSky = m => { sky.material.map = skies[m] ||= T.skyTex(m); sky.material.needsUpdate = true; };
 { // right wall with chimney column
   const g = wall('E').shell; box(g, .1, H, L, wallMat(), W + .05, 0, L / 2, 0);
@@ -221,23 +251,44 @@ function outline() {
 }
 function tint() { for (const it of Object.values(items)) { const a = it.id === sel ? (moving || it.size ? 0 : .12) : it.id === hov ? .04 : 0; for (const m of it.mats) { m.emissive.set(a ? '#f0a92e' : '#000'); m.emissiveIntensity = a; } } dirty(); }
 function select(id) { sel = id === sel ? null : id; tint(); outline(); renderCard(); $$('.pieces button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === sel)); }
-const ICON = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, tool = (act, label, d) => `<button class="icon" data-act="${act}" aria-label="${label}" title="${label}">${ICON(d)}</button>`;
 const TOOLS = { left: ['Turn left', 'M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3'], right: ['Turn right', 'm16 5 4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3'], back: ['Put it back in the default layout', 'M4 11 12 4l8 7M6 10v10h12V10'], edit: ['Change size or picture', 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4'], away: ['Take it out of the room', 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'] };
 function renderCard() {
-  const c = $('#card'), own = sel && recordOf(sel); c.hidden = !sel || moving; c.innerHTML = $('#bar').innerHTML = '';
+  const c = $('#card'), own = sel && recordOf(sel); c.hidden = !sel || moving; c.replaceChildren(); $('#bar').replaceChildren();
   if (moving) {
     const acts = sel && canMove(sel) ? [...(isWall(sel) ? [] : ['left', 'right']), ...(own ? ['edit'] : sel === 'sofa' ? [] : ['back']), 'away'] : [];
-    $('#bar').innerHTML = `<div class="what">${acts.length ? `<b>${NAMES[sel]}</b><div id="meas"></div>` : '<b>Drag a piece to move it</b><p>Drag the empty floor to look around.</p>'}</div>` + acts.map(a => tool(a, ...TOOLS[a])).join('');
+    const what = el('div', 'what');
+    if (acts.length) { const m = el('div'); m.id = 'meas'; what.append(el('b', '', NAMES[sel]), m); }
+    else what.append(el('b', '', 'Drag a piece to move it'), el('p', '', 'Drag the empty floor to look around.'));
+    $('#bar').append(what, ...acts.map(a => toolBtn(a, ...TOOLS[a])));
     return measure();
   }
   if (!sel) return;
-  c.innerHTML = `<button class="x" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><h2>${NAMES[sel]}</h2>`
-    + (out(sel) ? '<p>This is not in the room now. You find it under My room.</p>' : '<div id="meas"></div>') + (own ? `<p class="moved">${sizeText(own.size, own.type)}${own.price ? `, €${own.price}` : ''}</p>` : SIZE[sel] ? `<p class="moved">${sizeText(SIZE[sel], sel)}</p>` : '')
-    + (own?.photos.length ? `<div class="shots">${own.photos.map((p, i) => `<img src="${p.img}" alt="Photo ${i + 1}, ${SIDES[p.side].toLowerCase()}">`).join('')}</div>` : '')
-    + `<div class="row">${canMove(keyOf(sel)) && !out(keyOf(sel)) ? '<button class="btn" data-act="move">Move it</button>' + (sel in RIDES ? '' : '<button class="btn" data-act="away">Take it out</button>') : ''}${own ? `<button class="btn" data-act="edit">Change it</button>${own.link ? `<a class="btn" href="${esc(own.link)}" target="_blank" rel="noopener noreferrer">Shop page</a>` : ''}` : ''}</div>`;
+  const close = el('button', 'x'); close.setAttribute('aria-label', 'Close');
+  const xSvg = svgEl('svg', { viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true' });
+  xSvg.append(svgEl('path', { d: 'M6 6l12 12M18 6L6 18', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' })); close.append(xSvg);
+  const nodes = [close, el('h2', '', NAMES[sel])];
+  if (out(sel)) nodes.push(el('p', '', 'This is not in the room now. You find it under My room.'));
+  else { const m = el('div'); m.id = 'meas'; nodes.push(m); }
+  if (own) nodes.push(el('p', 'moved', `${sizeText(own.size, own.type)}${own.price ? `, €${own.price}` : ''}`));
+  else if (SIZE[sel]) nodes.push(el('p', 'moved', sizeText(SIZE[sel], sel)));
+  if (own?.photos.length) {
+    const shotsDiv = el('div', 'shots');
+    own.photos.forEach((p, i) => { const src = safeDataImg(p.img); if (!src) return; const img = el('img'); img.src = src; img.alt = `Photo ${i + 1}, ${SIDES[p.side].toLowerCase()}`; shotsDiv.append(img); });
+    if (shotsDiv.childNodes.length) nodes.push(shotsDiv);
+  }
+  const row = el('div', 'row');
+  if (canMove(keyOf(sel)) && !out(keyOf(sel))) {
+    const mv = el('button', 'btn', 'Move it'); mv.dataset.act = 'move'; row.append(mv);
+    if (!(sel in RIDES)) { const aw = el('button', 'btn', 'Take it out'); aw.dataset.act = 'away'; row.append(aw); }
+  }
+  if (own) {
+    const ed = el('button', 'btn', 'Change it'); ed.dataset.act = 'edit'; row.append(ed);
+    if (own.link && httpUrl(own.link)) { const lk = el('a', 'btn', 'Shop page'); lk.href = own.link; lk.target = '_blank'; lk.rel = 'noopener noreferrer'; row.append(lk); }
+  }
+  nodes.push(row); c.replaceChildren(...nodes);
   measure();
 }
-function closeCard() { const b = $(`.pieces [data-id="${sel}"]`); select(sel); b?.focus({ preventScroll: true }); if (innerWidth < 900 && VIEWS[view].fit) goto(view); }
+function closeCard() { const b = $$('.pieces button').find(x => x.dataset.id === sel); select(sel); b?.focus({ preventScroll: true }); if (innerWidth < 900 && VIEWS[view].fit) goto(view); }
 for (const box of [$('#card'), $('#bar')]) box.addEventListener('click', e => {
   if (e.target.closest('.x')) return closeCard();
   const act = e.target.closest('[data-act]')?.dataset.act, key = sel;
@@ -305,7 +356,7 @@ const dim = (a, b, txt) => { const dx = b[0] - a[0], dz = b[1] - a[1], n = Math.
 const meters = (id, i) => ownSizes[id]?.[i] ? `${SIZE[id][i].toFixed(2)} m` : `about ${SIZE[id][i].toFixed(1)} m`;
 dim([0, L + .38], [W, L + .38], meters('room', 0)); dim([-.38, 0], [-.38, L], meters('room', 1));
 { const r = DOOR.x2 - DOOR.x1; pline([...Array.from({ length: 25 }, (_, i) => { const a = i / 24 * Math.PI / 2; return [DOOR.x1 + Math.cos(a) * r, L - Math.sin(a) * r]; }), [DOOR.x1, L]]); }
-tag('Door', () => V((DOOR.x1 + DOOR.x2) / 2, .05, L - .32), 'dim'); tag('Window', () => V((WIN.x1 + WIN.x2) / 2, .05, -.3), 'dim');
+tag('Door', () => V((DOOR.x1 + DOOR.x2) / 2, .05, L - .32), 'dim'); tag('Window', () => V((wx1 + wx2) / 2, .05, -.3), 'dim');
 const SHORT = { bed: 'Bed', desk: 'Desk', sideboard: 'Sideboard', wardrobe: 'Linen wardrobe', tall: 'Tall cabinet', bedside: 'Nightstand', white: 'Tall wardrobe', fridge: 'Fridge', hamper: 'Hamper', rug: 'Rug', rail: 'Rail', corner: 'Side table', sofa: 'Teal sofa', mat: 'Mat' };
 for (const id in SHORT) tag(SHORT[id], () => { const p = items[id].group.position.clone(); return id === 'rug' ? p.add(V(0, .02, .45)) : p.setY(.9).add(V(0, 0, id === 'fridge' ? -.42 : 0)); }, 'name', () => items[id].group.visible);
 const myTags = () => { for (let i = tags.length; i--;) if (tags[i].mine) { tags[i].e.remove(); tags.splice(i, 1); } for (const a of added) if (a.kind !== 'wall') { tag(a.name, () => items[a.id].group.position.clone().setY(1), 'name', () => items[a.id].shown); tags.at(-1).mine = true; } };
@@ -333,9 +384,9 @@ function frame(now) {
 
 /* ---------- controls ---------- */
 $$('[data-view]').forEach(b => { b.onclick = () => goto(b.dataset.view); });
-$$('input[name=mode]').forEach(i => i.addEventListener('change', () => { mode = i.value; applyMode(); saveLook(); }));
-$$('input[name=scheme]').forEach(i => i.addEventListener('change', () => { scheme = i.value; applyScheme(); saveLook(); if (view !== 'other') goto('other'); }));
-$('#owncolor').addEventListener('input', e => { SCHEMES.own = e.target.value; const b = $('input[name=scheme][value=own]'); if (!b.checked) b.click(); else { applyScheme(); saveLook(); } });
+$$('input[name=mode]').forEach(i => i.addEventListener('change', () => { mode = i.value; applyMode(); warnLook(); }));
+$$('input[name=scheme]').forEach(i => i.addEventListener('change', () => { scheme = i.value; applyScheme(); warnLook(); if (view !== 'other') goto('other'); }));
+$('#owncolor').addEventListener('input', e => { SCHEMES.own = e.target.value; const b = $('input[name=scheme][value=own]'); if (!b.checked) b.click(); else { applyScheme(); warnLook(); } });
 $('#more').onclick = () => { slim(!stage.classList.contains('slim')); if (VIEWS[view].fit) goto(view); };
 $('#full').onclick = () => { const v = document.body.classList.toggle('wide'); $('#full').setAttribute('aria-pressed', v); $('#full').title = v ? 'Show the side panel' : 'Full view'; };
 const toStage = () => { if (innerWidth < 900) stage.scrollIntoView({ behavior: still ? 'auto' : 'smooth' }); };
@@ -380,6 +431,9 @@ const rideStart = { lamp: items.lamp.home, suitcases: items.suitcases.home };
 const floor = () => Object.keys(LAYOUT), canMove = id => isWall(id) || id in LAYOUT, keyOf = id => RIDES[id] || id;
 const spots = () => Object.fromEntries(floor().filter(id => !out(id)).map(id => [id, mine[id] || LAYOUT[id].home]));
 let hush = 0; function tell(s) { clearTimeout(hush); const h = $('#hint'); h.hidden = !s; h.textContent = s; if (s) hush = setTimeout(() => { h.hidden = true; }, 6000); }
+const saveOrWarn = (k, v, msg) => { const ok = store.set(k, v); if (!ok && canSave) tell(msg || 'Browser storage is full — changes may not save. Use “Save a copy” as a backup.'); return ok; };
+const warnLook = () => { if (!saveLook() && canSave) tell('Browser storage is full — changes may not save. Use “Save a copy” as a backup.'); };
+const forget = id => { past = past.map(s => { const m = JSON.parse(s); delete m[id]; if (Array.isArray(m.away)) m.away = m.away.filter(o => o !== id); return JSON.stringify(m); }); };
 // Small things stand on whatever is under them, and travel with it. Nothing stands on the office chair.
 const heightOf = id => SIZE[id]?.[2] ?? recordOf(id).size[2];
 function hostOf(p, s) { let best = null; for (const id of A.SOLID) if (id !== 'chair' && s[id] && A.under(id, p, s) && (!best || heightOf(id) > heightOf(best))) best = id; return best; }
@@ -393,7 +447,7 @@ function applyMine() {
   picAt = mine.picture || PIC; settleAll(); measure(); if (!drag) showWays();
 }
 const remember = () => { past.push(JSON.stringify(mine)); };
-function commit() { if (mine.away && !mine.away.length) delete mine.away; store.set('layout', mine); applyMine(); fitReport(mine, past.length ? [] : madeRoom); renderMine(); $('#undo').disabled = !past.length; $('#undo').hidden = !moving && !past.length; }
+function commit() { if (mine.away && !mine.away.length) delete mine.away; saveOrWarn('layout', mine); applyMine(); fitReport(mine, past.length ? [] : madeRoom); renderMine(); $('#undo').disabled = !past.length; $('#undo').hidden = !moving && !past.length; }
 function setMoving(v) {
   moving = v; stage.classList.toggle('moving', v); $('#move').setAttribute('aria-pressed', v); $('#move span').textContent = v ? 'Done moving' : 'Move furniture'; $('#undo').hidden = !v && !past.length; tell('');
   if (v && sel) { const k = keyOf(sel); sel = canMove(k) && !out(k) ? k : null; } edge = 0; lastX = null; canvas.style.cursor = '';
@@ -403,10 +457,10 @@ function setMoving(v) {
 function turn(id, dir) { const q = A.turned(id, spots()[id], dir, spots()); if (!q) return tell('There is no room to turn it here. Pull it into open floor first.'); remember(); put(id, q); commit(); tell(''); }
 const cm = v => v < .995 ? Math.round(v * 100) + ' cm' : v.toFixed(2) + ' m', from = (v, name) => v < .015 ? 'against the ' + name : cm(v) + ' from the ' + name;
 function measure() { // distances and warnings for the selected piece
-  const box = $('#meas'), key = keyOf(sel); if (!box || !sel || out(key)) return; if (!canMove(key)) return void (box.innerHTML = '<p>Fixed to the ceiling.</p>'); let txt, bad = [];
+  const box = $('#meas'), key = keyOf(sel); if (!box || !sel || out(key)) return; if (!canMove(key)) { box.replaceChildren(el('p', '', 'Fixed to the ceiling.')); return; } let txt, bad = [];
   if (isWall(key)) { const [n, u, y] = wallAt(key); txt = `middle at ${cm(y)} height, on the ${{ W: 'left', E: 'right', S: 'door' }[n]} wall, ${n === 'S' ? cm(u) + ' from the left wall' : cm(u) + ' from the window wall'}`; }
   else { const s = spots(), [x, z] = s[key], [ex, ez] = A.extent(A.rectOf(items[key].size, s[key])), l = x - ex, r = W - x - ex, n = z - ez, d = L - z - ez; txt = (l <= r ? from(l, 'left wall') : from(r, 'right wall')) + ', ' + (n <= d ? from(n, 'window wall') : from(d, 'door wall')); bad = A.warnings(s).filter(w => w.ids.includes(key)); if (!A.isFree(key, s[key], s)) bad.push({ text: 'It overlaps something here.' }); }
-  box.innerHTML = `<p>${txt[0].toUpperCase() + txt.slice(1)}.</p>` + [...new Set(bad.map(w => w.text))].map(w => `<p class="warn">${w}</p>`).join('');
+  box.replaceChildren(el('p', '', `${txt[0].toUpperCase() + txt.slice(1)}.`), ...[...new Set(bad.map(w => w.text))].map(w => el('p', 'warn', w)));
 }
 let drag = null; const floorAt = y => ray.ray.intersectPlane(new THREE.Plane(UP, -y), V());
 function wallUnder() { // which visible wall is under the pointer, as [wall, distance along it, height]
@@ -478,7 +532,7 @@ ways.rotation.x = -Math.PI / 2; ways.position.set(W / 2, .032, L / 2); ways.visi
 function showWays() { // where a person can walk, and what they cannot get to
   if (!ways.visible) return; const s = spots(), r = walkable(s), c = wayMap.getContext('2d'), far = cutOff(s, r); c.clearRect(0, 0, wayMap.width, wayMap.height);
   for (const k of [1, 2]) { c.fillStyle = k === 1 ? '#f0a92e' : '#1f9d8a'; r.cells.forEach((v, i) => { if (v === k) { const [x, z] = r.at(i); c.fillRect(x * 100 - 22, z * 100 - 22, 44, 44); } }); }
-  wayTex.needsUpdate = true; dirty(); $('#waysay').textContent = far.length ? `You cannot get to: ${far.map(id => recordOf(id)?.name || NAMES[id]).join(', ')}.` : 'You can walk to everything.'; $('#waysay').classList.toggle('warn', !!far.length);
+  wayTex.needsUpdate = true; dirty(); $('#waysay').textContent = far.length ? `You cannot get to: ${far.map(id => NAMES[id]).join(', ')}.` : 'You can walk to everything.'; $('#waysay').classList.toggle('warn', !!far.length);
 }
 $('#ways').onclick = () => {
   const v = ways.visible = !ways.visible; $('#ways').setAttribute('aria-pressed', v); $('#wayinfo').hidden = !v; showWays(); dirty(); if (!v) return tell('');
@@ -497,28 +551,25 @@ $('#help').onclick = () => $('#keys').showModal();
 const cms = v => +(v * 100).toFixed(1), sizeText = (size, type) => lwh(size, type).map((v, i) => v === undefined || (type === 'rug' && i > 1) ? '' : `${'LWH'[i]} ${cms(v)}`).filter(Boolean).join(' × ') + ' cm';
 function putAway(id) { remember(); mine.away = [...(mine.away || []), id]; if (sel === id) select(id); commit(); tell('Taken out of the room. You find it under My room.'); }
 function bring(id) {
-  remember(); mine.away = mine.away.filter(o => o !== id); let full = false;
+  remember(); mine.away = (mine.away || []).filter(o => o !== id); let full = false;
   if (id in LAYOUT) { const want = mine[id] || LAYOUT[id].home, q = A.spotFor(id, want, spots()); full = !q; if (q && Math.hypot(q[0] - want[0], q[1] - want[1]) > .001) mine[id] = q; }
   commit(); if (!moving) setMoving(true); if (sel !== id) select(id); toStage(); if (full) tell('There is no free place for it, so it overlaps something. Move or take out another piece.');
 }
-const plans = (() => { const l = store.get('plans').list; return Array.isArray(l) ? l.filter(p => p && typeof p.name === 'string' && p.mine) : []; })();
+const plans = (() => { const l = store.obj('plans').list; return Array.isArray(l) ? l.filter(p => isObj(p) && typeof p.name === 'string' && isObj(p.mine)) : []; })();
 // A layout that comes with the page (my-room.json) is listed once, so deleting it keeps it deleted.
-if (mem.gift && !store.get('gifted')[mem.gift.name]) { if (!plans.some(p => p.name === mem.gift.name)) plans.push(mem.gift); if (store.set('plans', { list: plans })) store.set('gifted', { [mem.gift.name]: true }); }
-const planOf = p => restore({ ...p.mine, away: [...(p.mine.away || []), ...added.map(a => a.id).filter(o => !p.has?.includes(o))] }, hung()).mine;
+const gifted = store.obj('gifted');
+if (isObj(mem.gift) && typeof mem.gift.name === 'string' && isObj(mem.gift.mine) && !gifted[mem.gift.name]) { if (!plans.some(p => p.name === mem.gift.name)) plans.push(mem.gift); if (store.set('plans', { list: plans })) store.set('gifted', { ...gifted, [mem.gift.name]: true }); }
+const planOf = p => { const has = Array.isArray(p.has) ? p.has : [], away = Array.isArray(p.mine.away) ? p.mine.away : []; return restore({ ...p.mine, away: [...away, ...added.map(a => a.id).filter(o => !has.includes(o))] }, hung()).mine; };
 const PAINT = { sofa: '#2f6b6d', bed: '#fff', wardrobe: '#727a7e', white: '#fff', fridge: '#aab4b6', desk: '#fff', chair: '#9e5a46', corner: '#23282b', hamper: '#fff', rug: '#e5dfd2', mat: '#dfe5e6', rail: '#8b979b' }, footprint = (id, p) => A.cornersOf(A.rectOf(items[id].size, p)).map(q => q.map(v => (v * 100).toFixed(1)).join()).join(' ');
-const safeHex = (c, d) => (typeof c === 'string' && /^#[0-9a-f]{3,6}$/i.test(c) ? c : d);
-const safeDataImg = s => (typeof s === 'string' && /^data:image\/(png|webp|jpeg);base64,[\w+/=]+$/.test(s) ? s : '');
-const svgEl = (tag, attrs) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); return el; };
 function mini(p) { // a small floor plan, window at the top
   const m = planOf(p), ids = floor().filter(id => !m.away?.includes(id)).sort((a, b) => !!items[b].flat - !!items[a].flat);
   const svg = svgEl('svg', { class: 'mini', viewBox: `-4 -4 ${W * 100 + 8} ${L * 100 + 8}`, 'aria-hidden': 'true' });
-  svg.append(svgEl('rect', { width: W * 100, height: L * 100, fill: '#f1dfc4', stroke: '#12323d', 'stroke-width': '8' }), svgEl('path', { d: `M${WIN.x1 * 100} 0H${WIN.x2 * 100}`, stroke: '#7fb4c4', 'stroke-width': '12' }));
+  svg.append(svgEl('rect', { width: W * 100, height: L * 100, fill: '#f1dfc4', stroke: '#12323d', 'stroke-width': '8' }), svgEl('path', { d: `M${wx1 * 100} 0H${wx2 * 100}`, stroke: '#7fb4c4', 'stroke-width': '12' }));
   for (const id of ids) svg.append(svgEl('polygon', { points: footprint(id, m[id] || LAYOUT[id].home), fill: safeHex(recordOf(id)?.color || PAINT[id], '#c98a4a'), stroke: '#12323d', 'stroke-width': '3' }));
   return svg;
 }
 function renderMine() {
   myTags();
-  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const btn = (act, id, text) => { const n = el('button', 'btn', text); n.dataset.do = act; n.dataset.id = id; return n; };
   $('#things').replaceChildren(...added.map(a => {
     const li = el('li'), imgSrc = a.photos[0] ? safeDataImg(a.photos[0].img) : '';
@@ -538,7 +589,7 @@ function renderMine() {
     return li;
   }));
   $('.pieces').replaceChildren(...[...Object.keys(BASE), 'picture', ...added.map(a => a.id)].filter(id => !out(id)).map(id => {
-    const li = el('li'), b = el('button', '', recordOf(id)?.name ?? NAMES[id]);
+    const li = el('li'), b = el('button', '', NAMES[id]);
     b.dataset.id = id; b.setAttribute('aria-pressed', String(sel === id)); li.append(b); return li;
   }));
   $('#plans').replaceChildren(...plans.map((p, i) => {
@@ -549,26 +600,47 @@ function renderMine() {
 }
 $('#p5').addEventListener('click', e => {
   const { do: act, id } = e.target.dataset; if (!act) return;
-  if (act === 'bring') bring(id); if (act === 'edit') openMake(recordOf(id));
-  if (act === 'delete' && confirm(`Delete “${recordOf(id).name}” for good? This cannot be undone.`)) { if (sel === id) select(id); added = added.filter(a => a.id !== id); store.set('added', added); unfurnish(id); delete mine[id]; if (mine.away) mine.away = mine.away.filter(o => o !== id); commit(); }
-  if (act === 'open') { const p = plans[id]; remember(); mine = planOf(p); hangAll(); if (sel) select(sel); commit(); toStage(); tell(`“${p.name}” is open.`); }
-  if (act === 'forget' && confirm(`Delete the layout “${plans[id].name}”?`)) { plans.splice(id, 1); store.set('plans', { list: plans }); renderMine(); }
+  if (act === 'bring') bring(id);
+  if (act === 'edit') { const rec = recordOf(id); if (rec) openMake(rec); }
+  if (act === 'delete') { const rec = recordOf(id); if (rec && confirm(`Delete “${rec.name}” for good? This cannot be undone.`)) { if (sel === id) select(id); added = added.filter(a => a.id !== id); forget(id); saveOrWarn('added', added); unfurnish(id); delete mine[id]; if (mine.away) mine.away = mine.away.filter(o => o !== id); commit(); } }
+  if (act === 'open') { const p = plans[Number(id)]; if (!p) return; remember(); mine = planOf(p); hangAll(); if (sel) select(sel); commit(); toStage(); tell(`“${p.name}” is open.`); }
+  if (act === 'forget') { const idx = Number(id), p = plans[idx]; if (p && confirm(`Delete the layout “${p.name}”?`)) { plans.splice(idx, 1); saveOrWarn('plans', { list: plans }); renderMine(); } }
 });
 $('#saveplan').addEventListener('submit', e => {
   e.preventDefault(); const f = e.target.n, name = f.value.trim(); if (!name) return; const old = plans.findIndex(p => p.name === name), p = { name, mine: structuredClone(mine), has: added.map(a => a.id) };
-  if (old >= 0) { if (!confirm(`Replace the layout “${name}”?`)) return; plans[old] = p; } else plans.push(p); store.set('plans', { list: plans }); f.value = ''; renderMine();
+  if (old >= 0) { if (!confirm(`Replace the layout “${name}”?`)) return; plans[old] = p; } else plans.push(p); saveOrWarn('plans', { list: plans }); f.value = ''; renderMine();
 });
 const hangAll = () => { for (const id of hung()) if (mine[id]) mine[id] = onto(id, mine[id]); };
 
 /* ---------- items you add yourself ---------- */
+const disposeGroup = (group, blob) => {
+  const mats = new Set(), maps = new Set();
+  group.traverse(o => {
+    if (!o.isMesh) return;
+    o.geometry?.dispose();
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m) { mats.add(m); if (m.map) maps.add(m.map); }
+  });
+  for (const map of maps) map.dispose();
+  for (const m of mats) m.dispose();
+  if (blob) blob.traverse(o => { if (!o.isMesh) return; o.geometry?.dispose(); o.material?.dispose(); }); // keep shared blobMap
+};
 function furnish(a) {
   const g = new THREE.Group(), it = add(a.id, g, LAYOUT[a.id] || {}); it.wall = 'E';
-  build(g, a).catch(() => { g.clear(); return build(g, { ...a, photos: [], parts: null }); }).then(mats => { g.traverse(o => { o.userData.item = a.id; }); it.mats = mats; tint(); refresh(); });
+  build(g, a).catch(() => { disposeGroup(g, null); g.clear(); return build(g, { ...a, photos: [], parts: null }); }).then(mats => {
+    if (items[a.id] !== it) { disposeGroup(g, null); return; }
+    g.traverse(o => { o.userData.item = a.id; }); it.mats = mats; tint(); refresh();
+  });
 }
-function unfurnish(id) { const { group, blob } = items[id]; scene.remove(group); if (blob) scene.remove(blob); group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); picks.splice(picks.indexOf(group), 1); delete items[id]; delete NAMES[id]; A.dismiss(id); refresh(); }
+function unfurnish(id) {
+  const entry = items[id]; if (!entry) return;
+  const { group, blob } = entry; scene.remove(group); if (blob) scene.remove(blob);
+  disposeGroup(group, blob);
+  const idx = picks.indexOf(group); if (idx >= 0) picks.splice(idx, 1);
+  delete items[id]; delete NAMES[id]; A.dismiss(id); refresh();
+}
 const dlg = $('#make'), form = $('#makeform'), F = n => $('#f-' + n), pic2d = $('#pic').getContext('2d'); let shots = [], cur = 0, editing = null, dropAt = null, fixed = new Set(), fitTo = null; // a shot: { src, crop, cut, strength, side, made, tones }
 const shot = () => shots[cur], picSay = s => { $('#picsay').textContent = s; }, cmOf = k => F(k).valueAsNumber / 100;
-F('type').innerHTML = Object.entries(TYPES).map(([k, [name]]) => `<option value="${k}">${name}</option>`).join(''); $('#side').innerHTML = Object.entries(SIDES).map(([k, name]) => `<option value="${k}">${name}</option>`).join('');
+fillSelect(F('type'), Object.entries(TYPES).map(([k, [name]]) => [k, name])); fillSelect($('#side'), Object.entries(SIDES));
 const sizeNow = () => { const [l, w, h] = ['l', 'w', 'h'].map(cmOf), type = F('type').value; return lengthwise(type) ? [w, l, type === 'rug' ? .02 : h] : [l, w, h]; }; // stored as [front, depth, height]
 function openMake(a = null, at = null) {
   edge = 0; editing = a; dropAt = at; shots = []; cur = 0; fixed = new Set(a ? ['l', 'w', 'h', 'type', 'color', 'color2'] : []); form.reset(); picSay(''); $('#partsay').textContent = '';
@@ -578,21 +650,30 @@ function openMake(a = null, at = null) {
 }
 function typeFields() { // the fields follow the type; what you typed yourself stays
   const type = F('type').value, [, places, size, counts, most] = TYPES[type], old = F('kind').value, photo = ['rug', 'picture', 'cutout'].includes(type) && shots[0]?.made, usual = lwh(size, type);
-  F('kind').innerHTML = places.map(p => `<option value="${p}">${PLACES[p]}</option>`).join(''); if (places.includes(old)) F('kind').value = old; $('#kindrow').hidden = places.length < 2;
-  $('#rn').hidden = !counts; F('n').max = most || 1; $('#ln').textContent = counts || ''; $('#rh').hidden = F('h').disabled = type === 'rug'; $('#lhint').textContent = lengthwise(type) ? 'L is the long side, W the short side, H from the floor to the top.' : 'L is along the front, W from front to back, H from the floor to the top.';
+  fillSelect(F('kind'), places.map(p => [p, PLACES[p]])); if (places.includes(old)) F('kind').value = old; $('#kindrow').hidden = places.length < 2;
+  $('#rn').hidden = F('n').disabled = !counts; F('n').max = most || 1; $('#ln').textContent = counts || ''; $('#rh').hidden = F('h').disabled = type === 'rug'; $('#lhint').textContent = lengthwise(type) ? 'L is the long side, W the short side, H from the floor to the top.' : 'L is along the front, W from front to back, H from the floor to the top.';
   ['l', 'w', 'h'].forEach((k, i) => { if (!fixed.has(k)) F(k).value = usual[i]; });
   if (photo) { const r = photo.height / photo.width, l = F('l').valueAsNumber || usual[0]; if (type === 'rug') { if (!fixed.has('w')) F('w').value = Math.round(l * (r > 1 ? 1 / r : r)); } else if (!fixed.has('h')) F('h').value = Math.min(250, Math.round(l * r)); }
   $('#coltwo').hidden = ['rug', 'picture', 'cutout', 'box'].includes(type); $('#sidehint').textContent = BOXY.includes(type) ? 'A straight photo of one side can be put on that side. Choose the side here.' : 'The photos give the colours. They are kept with the item, so you can look at them.';
 }
 for (const k of ['l', 'w', 'h']) F(k).addEventListener('input', () => { fixed.add(k); typeFields(); }); for (const c of ['color', 'color2']) F(c).addEventListener('input', () => fixed.add(c));
 F('type').addEventListener('change', () => { fixed.add('type'); typeFields(); }); F('name').addEventListener('input', () => { const g = !fixed.has('type') && guess(F('name').value); if (g && g !== F('type').value) { F('type').value = g; typeFields(); } });
-function strip() { $('#strip').innerHTML = shots.map((s, i) => `<button type="button" data-shot="${i}" aria-pressed="${i === cur}" aria-label="Photo ${i + 1}, ${SIDES[s.side].toLowerCase()}"><img src="${s.thumb}" alt=""></button>`).join('') + (shots.length < 6 ? '<button type="button" id="more-pics" aria-label="Add photos">+</button>' : ''); form.classList.toggle('nopic', !shots.length); }
+function strip() {
+  const btns = shots.map((s, i) => {
+    const b = el('button'); b.type = 'button'; b.dataset.shot = String(i); b.setAttribute('aria-pressed', String(i === cur)); b.setAttribute('aria-label', `Photo ${i + 1}, ${SIDES[s.side].toLowerCase()}`);
+    const src = safeDataImg(s.thumb); if (src) { const img = el('img'); img.src = src; img.alt = ''; b.append(img); }
+    return b;
+  });
+  if (shots.length < 6) { const addBtn = el('button', '', '+'); addBtn.type = 'button'; addBtn.id = 'more-pics'; addBtn.setAttribute('aria-label', 'Add photos'); btns.push(addBtn); }
+  $('#strip').replaceChildren(...btns); form.classList.toggle('nopic', !shots.length);
+}
 $('#strip').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id) return $('#file').click(); cur = +b.dataset.shot; strip(); redraw(); $(`#strip [data-shot="${cur}"]`).focus(); });
 async function takePics(list, sides) { // sides: photos that were saved before, and are cut out already
   const mineIs = editing, open = dlg.open; let said = '';
   for (const [i, from] of list.entries()) {
     if (shots.length >= 6) { said = 'Six photos are the most for one item.'; break; }
     if (typeof from === 'string' && !/^data:image\//i.test(from)) { said = 'Offline mode does not fetch remote URLs. Right-click the picture, choose “Copy image”, then press Ctrl+V here.'; continue; }
+    if (typeof from !== 'string' && from.size > 25 * 1024 * 1024) { said = 'One file is too large (max 25 MB). Try a smaller photo.'; continue; }
     const url = typeof from === 'string' ? from : URL.createObjectURL(from);
     try {
       const img = new Image();
@@ -638,20 +719,22 @@ form.addEventListener('submit', e => {
   if (e.submitter?.value === 'no') return; e.preventDefault(); if (shots.some(s => !s.made)) return picSay('One photo is empty. Remove it, or use the whole picture.');
   const type = F('type').value, kind = F('kind').value, name = F('name').value.trim(), old = editing, wasWall = old?.kind === 'wall', answer = F('parts').value.trim(); let parts = null; if (!name) { F('name').value = ''; return F('name').reportValidity(); }
   if (answer) try { parts = readParts(answer); } catch (err) { $('#gemini').open = true; $('#partsay').textContent = err.message; return F('parts').focus(); }
-  const a = { id: old?.id || 'x' + Date.now().toString(36), name, type, kind, size: sizeNow(), color: F('color').value, color2: F('color2').value, n: TYPES[type][3] && F('n').value ? F('n').valueAsNumber : null, photos: shots.map(s => ({ img: s.made.toDataURL('image/webp', .85), side: s.side })), parts, price: F('price').value === '' ? null : F('price').valueAsNumber, link: F('link').value.trim(), at: null };
+  const encodePhoto = c => { for (const [mime, q] of [['image/webp', .85], ['image/webp', .65], ['image/jpeg', .75]]) { const dataUrl = c.toDataURL(mime, q); if (dataUrl.length <= MAX_PHOTO_CHARS) return dataUrl; } return c.toDataURL('image/jpeg', .55); };
+  const photos = shots.map(s => ({ img: encodePhoto(s.made), side: s.side }));
+  if (photos.some(p => p.img.length > MAX_PHOTO_CHARS)) return picSay('One photo is still too large after compressing. Crop it tighter or choose a smaller photo.');
+  const a = { id: old?.id || 'x' + Date.now().toString(36), name, type, kind, size: sizeNow(), color: F('color').value, color2: F('color2').value, n: TYPES[type][3] && F('n').value ? F('n').valueAsNumber : null, photos, parts, price: F('price').value === '' ? null : F('price').valueAsNumber, link: F('link').value.trim(), at: null };
   if (!valid(a)) return picSay('Something in these fields is not possible. Check the sizes and the link.');
   if (kind === 'wall' ? a.size[2] > H - .05 : a.size[2] > H) return picSay(`It is higher than your room (${cms(H)} cm).`);
   const before = added, keepPos = old && (kind === 'wall') === wasWall ? (wasWall ? wallAt(old.id) : mine[old.id] || LAYOUT[old.id].home) : null;
   a.at = keepPos || (kind === 'wall' ? ['E', L * .3, 1.6] : kind === 'top' && !dropAt && !out('desk') ? [...spots().desk.slice(0, 2), 0] : [...(dropAt || [W / 2, L * .7]), 0]);
   added = old ? added.map(o => o.id === a.id ? a : o) : [...added, a];
   if (!store.set('added', added) && canSave) { added = before; store.set('added', added); return picSay('The storage of this browser is full. Use fewer photos, or delete an item you no longer need.'); }
-  if (old) unfurnish(old.id); else past.push(JSON.stringify({ ...mine, away: [...(mine.away || []), a.id] })); // undo takes a new item out again
+  if (old) { if (wasWall !== (kind === 'wall')) forget(old.id); unfurnish(old.id); } else past.push(JSON.stringify({ ...mine, away: [...(mine.away || []), a.id] })); // undo takes a new item out again
   enroll(a); furnish(a); let full = false;
   if (kind === 'wall') a.at = mine[a.id] = onto(a.id, a.at); else { const q = A.spotFor(a.id, a.at, spots()); full = !q; a.at = mine[a.id] = q || A.inRoom(a.id, a.at); }
-  store.set('added', added); dlg.close(); if (sel) select(sel); commit(); if (!out(a.id)) { if (!moving) setMoving(true); select(a.id); } toStage();
-  tell(full ? 'There is no free place for it, so it overlaps something. Move or take out another piece.' : old ? 'Saved.' : canSave ? 'Drag it where you want it.' : 'This browser does not save anything here. Use “Save a copy” before you close the page.');
+  const savedAdded = store.set('added', added); dlg.close(); if (sel) select(sel); commit(); if (!out(a.id)) { if (!moving) setMoving(true); select(a.id); } toStage();
+  tell(!savedAdded && canSave ? 'Browser storage is full — the final position may not save. Use “Save a copy” as a backup.' : full ? 'There is no free place for it, so it overlaps something. Move or take out another piece.' : old ? 'Saved.' : canSave ? 'Drag it where you want it.' : 'This browser does not save anything here. Use “Save a copy” before you close the page.');
 });
-const canSave = store.set('test', 1);
 // A picture can be dropped from a folder or another website, or pasted.
 function picturesIn(d) {
   const f = [...d.files].filter(o => o.type.startsWith('image/')); if (f.length || d.files.length) return f;
@@ -670,7 +753,7 @@ addEventListener('paste', e => {
 
 /* ---------- keep it: a copy as a file, and a plan on paper ---------- */
 $('#copy').onclick = () => {
-  const data = Object.fromEntries([['sizes', store.get('sizes')], ['v', 3]]); Object.assign(data, { layout: mine, added, plans: { list: plans }, look: { mode, scheme, color: $('#owncolor').value } });
+  const data = Object.fromEntries([['sizes', store.obj('sizes')], ['v', 3]]); Object.assign(data, { layout: mine, added, plans: { list: plans }, look: { mode, scheme, color: $('#owncolor').value } });
   const text = JSON.stringify({ id: 'c' + Date.now().toString(36), data }).replace(/</g, '\\u003c'), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([PAGE.replace(/(<script id="saved"[^>]*>)[^]*?(<\/script>)/, (_, x, y) => x + text + y)], { type: 'text/html' })); a.download = `sample-studio-${new Date().toLocaleDateString('sv')}.html`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
@@ -678,9 +761,25 @@ function sheet() {
   const s = spots(), here = floor().filter(id => s[id]), label = id => NAMES[id], full3 = id => recordOf(id)?.size || SIZE[id], w = W * 100, l = L * 100, r = (DOOR.x2 - DOOR.x1) * 100, dx = DOOR.x1 * 100;
   const order = [...here].sort((a, b) => (items[b].flat && recordOf(b)?.kind !== 'top') - (items[a].flat && recordOf(a)?.kind !== 'top')), where = id => { const [ex, ez] = A.extent(A.rectOf(items[id].size, s[id])), [x, z] = s[id], a = x - ex, b = W - x - ex, c = z - ez, d = L - z - ez; return `${from(Math.min(a, b), a <= b ? 'left wall' : 'right wall')}, ${from(Math.min(c, d), c <= d ? 'window wall' : 'door wall')}`; };
   const rows = [...here.map(id => [label(id), sizeText(full3(id), recordOf(id)?.type || id), where(id)]), ...hung().filter(id => !out(id)).map(id => { const [n, u, y] = wallAt(id), k = wide(id); return [label(id), `${cms(k[0])} × ${cms(k[2])} cm`, `middle ${cm(y)} high on the ${{ W: 'left', E: 'right', S: 'door' }[n]} wall, ${cm(u)} from the ${n === 'S' ? 'left' : 'window'} wall`]; })];
-  $('#sheet').innerHTML = `<h1>Sample studio</h1><svg viewBox="-30 -30 ${w + 60} ${l + 60}" font-family="inherit" text-anchor="middle" font-size="11"><rect width="${w}" height="${l}" fill="#fff" stroke="#12323d" stroke-width="5"/><path d="M${WIN.x1 * 100} 0H${WIN.x2 * 100}" stroke="#7fb4c4" stroke-width="7"/><rect x="${PILLAR.x1 * 100}" y="${PILLAR.z1 * 100}" width="${w - PILLAR.x1 * 100}" height="${l - PILLAR.z1 * 100}" fill="#c9d3d6"/><path d="M${dx + r} ${l}H${dx}V${l - r}A${r} ${r} 0 0 1 ${dx + r} ${l}" fill="none" stroke="#12323d" stroke-dasharray="5 4"/>`
-    + order.map(id => `<polygon points="${footprint(id, s[id])}" fill="${items[id].flat ? 'none' : '#eef3f4'}" stroke="#12323d" stroke-width="1.5"/>`).join('') + order.map(id => `<text x="${s[id][0] * 100}" y="${s[id][1] * 100 + (id === 'rug' ? 60 : 4)}">${label(id)}</text>`).join('')
-    + `<text x="${w / 2}" y="-12">Window wall, ${cms(W)} cm wide</text><text transform="translate(-14 ${l / 2}) rotate(-90)">${cms(L)} cm long</text><text x="${dx + r / 2}" y="${l + 18}">Door</text></svg><table><thead><tr><th>Piece</th><th>Size</th><th>Place</th></tr></thead><tbody>${rows.map(q => `<tr>${q.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const svg = svgEl('svg', { viewBox: `-30 -30 ${w + 60} ${l + 60}`, 'font-family': 'inherit', 'text-anchor': 'middle', 'font-size': 11 });
+  svg.append(
+    svgEl('rect', { width: w, height: l, fill: '#fff', stroke: '#12323d', 'stroke-width': 5 }),
+    svgEl('path', { d: `M${wx1 * 100} 0H${wx2 * 100}`, stroke: '#7fb4c4', 'stroke-width': 7 }),
+    svgEl('rect', { x: PILLAR.x1 * 100, y: PILLAR.z1 * 100, width: w - PILLAR.x1 * 100, height: l - PILLAR.z1 * 100, fill: '#c9d3d6' }),
+    svgEl('path', { d: `M${dx + r} ${l}H${dx}V${l - r}A${r} ${r} 0 0 1 ${dx + r} ${l}`, fill: 'none', stroke: '#12323d', 'stroke-dasharray': '5 4' }),
+    ...order.map(id => svgEl('polygon', { points: footprint(id, s[id]), fill: items[id].flat ? 'none' : '#eef3f4', stroke: '#12323d', 'stroke-width': 1.5 })),
+    ...order.map(id => { const t = svgEl('text', { x: s[id][0] * 100, y: s[id][1] * 100 + (id === 'rug' ? 60 : 4) }); t.textContent = label(id); return t; }),
+  );
+  const tWin = svgEl('text', { x: w / 2, y: -12 }); tWin.textContent = `Window wall, ${cms(W)} cm wide`;
+  const tLen = svgEl('text', { transform: `translate(-14 ${l / 2}) rotate(-90)` }); tLen.textContent = `${cms(L)} cm long`;
+  const tDoor = svgEl('text', { x: dx + r / 2, y: l + 18 }); tDoor.textContent = 'Door';
+  svg.append(tWin, tLen, tDoor);
+  const table = el('table'), thead = el('thead'), headTr = el('tr'), tbody = el('tbody');
+  for (const h of ['Piece', 'Size', 'Place']) headTr.append(el('th', '', h));
+  thead.append(headTr);
+  for (const q of rows) { const tr = el('tr'); for (const v of q) tr.append(el('td', '', v)); tbody.append(tr); }
+  table.append(thead, tbody);
+  $('#sheet').replaceChildren(el('h1', '', 'Sample studio'), svg, table);
 }
 $('#print').onclick = () => print(); addEventListener('beforeprint', sheet);
 

@@ -1,10 +1,14 @@
 {
-  "name": "room-redesign",
+  "name": "room-planner",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "build": "node build.mjs ../room-redesign.html",
-    "test": "node check.mjs && node check-arrange.mjs && node check-sizes.mjs && node check-added.mjs && node check-ideas.mjs"
+    "build:all": "node build.mjs ../room-redesign.html && node build.mjs ../docs/index.html",
+    "lint": "node lint.mjs",
+    "test": "node check.mjs && node check-arrange.mjs && node check-sizes.mjs && node check-added.mjs && node check-ideas.mjs",
+    "verify": "npm test && npm run build:all && npm run lint"
   },
   "dependencies": {
     "@fontsource-variable/familjen-grotesk": "^5.3.1",

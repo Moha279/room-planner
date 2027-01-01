@@ -30,8 +30,16 @@ for (let i = 0; i < 6000; i++) { const id = ids[Math.floor(rnd() * ids.length)];
 assert(moves > 1500 && turns > 200);
 // carried things keep their place on the piece
 near(A.carry([1, 1, 0], [2, 3, 90], [1, 1.5, 0, .7]), [2.5, 3, 90, .7], 'carry');
-// warnings
+// warnings and radiator bounds
 assert(A.warnings({ ...s, tall: [.3, 4.0, 90] }).some(w => /room door/.test(w.text))); assert(A.warnings({ ...s, chair: [2.4, 3.4, 0] }).some(w => /fridge/.test(w.text) && w.ids.includes('chair')));
+assert(!A.isFree('corner', [1.95, 0.25, 0], s), 'cannot overlap radiator body');
+assert(A.isFree('corner', [1.95, 0.35, 0], s), 'clears radiator body');
+assert(A.warnings({ ...s, corner: [1.95, 0.35, 0] }).some(w => /radiator/.test(w.text) && w.ids.includes('corner')), 'warns within 30 cm of radiator');
+assert(!A.warnings({ ...s, corner: [0.95, 0.22, 0] }).some(w => /radiator/.test(w.text)), 'no false radiator warning beside radiator edge');
+// items larger than the room are never free
+A.enlist('tooBig', { size: [ROOM.W + 0.5, 0.9], home: [ROOM.W / 2, ROOM.L / 2, 0] });
+assert(!A.isFree('tooBig', [ROOM.W / 2, ROOM.L / 2, 0], s), 'wider than room cannot be free');
+A.dismiss('tooBig');
 // walking: stops at the wall and at furniture, slides, leaves the bed
 const rects = A.SOLID.map(k => A.rectOf(LAYOUT[k].size, s[k])); let p = [1.9, 3]; for (let i = 0; i < 400; i++) p = A.walk(p, [.02, 0], rects); assert(p[0] < 3.3 && p[0] > 3.1, 'stops at the wardrobe ' + p);
 p = [1.9, 3]; for (let i = 0; i < 400; i++) p = A.walk(p, [0, -.02], rects); assert(Math.abs(p[1] - .25) < 1e-6, 'reaches the window ' + p);

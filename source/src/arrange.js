@@ -1,5 +1,5 @@
 // Placement rules for walking and moving furniture. No 3D code here, so node can test it.
-import { ROOM, WIN, PILLAR, DOOR, LAYOUT } from './layout.js';
+import { ROOM, RADIATOR, PILLAR, DOOR, LAYOUT } from './layout.js';
 const rad = r => r * Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const sizeOf = id => LAYOUT[id].size;
 export const SOLID = Object.keys(LAYOUT).filter(id => !LAYOUT[id].flat);
@@ -17,7 +17,7 @@ export function hit(a, b, slack = 0.005) { // two turned rectangles are apart wh
   const reach = (q, ax, az) => q.hw * Math.abs(q.c * ax - q.s * az) + q.hd * Math.abs(q.s * ax + q.c * az);
   return [[a.c, -a.s], [a.s, a.c], [b.c, -b.s], [b.s, b.c]].every(([ax, az]) => Math.abs(dx * ax + dz * az) < reach(a, ax, az) + reach(b, ax, az) - slack);
 }
-const column = () => zone(PILLAR.x1, PILLAR.x2, PILLAR.z1, PILLAR.z2), RADIATOR = zone(WIN.x1 + 0.15, WIN.x2 - 0.15, 0, 0.13);
+const column = () => zone(PILLAR.x1, PILLAR.x2, PILLAR.z1, PILLAR.z2), radiator = () => zone(RADIATOR.x1, RADIATOR.x2, 0, RADIATOR.w);
 
 // Keep a piece inside the room, and pull it flush when it is nearly touching a wall.
 export function inRoom(id, [x, z, r = 0], snap = 0.07) {
@@ -27,8 +27,9 @@ export function inRoom(id, [x, z, r = 0], snap = 0.07) {
 // `spots` holds the position of the pieces placed so far: { bed: [x, z, r], ... }
 export function isFree(id, pos, spots) {
   if (LAYOUT[id].flat) return true;
-  const me = rectOf(sizeOf(id), pos), pair = o => (id === 'chair' && o === 'desk') || (id === 'desk' && o === 'chair'); // a chair tucks under a desk
-  return !hit(me, column()) && !hit(me, RADIATOR) && SOLID.every(o => o === id || !spots[o] || pair(o) || !hit(me, rectOf(sizeOf(o), spots[o])));
+  const me = rectOf(sizeOf(id), pos), [ex, ez] = extent(me), pair = o => (id === 'chair' && o === 'desk') || (id === 'desk' && o === 'chair'); // a chair tucks under a desk
+  if (2 * ex > ROOM.W + 1e-6 || 2 * ez > ROOM.L + 1e-6) return false;
+  return !hit(me, column()) && !hit(me, radiator()) && SOLID.every(o => o === id || !spots[o] || pair(o) || !hit(me, rectOf(sizeOf(o), spots[o])));
 }
 // Where a dragged piece ends up: the wanted place, else slide along one axis, else stay.
 export function settle(id, want, last, spots, snap) {
@@ -54,7 +55,7 @@ export function warnings(spots) {
   const out = [], leaf = DOOR.x2 - DOOR.x1, front = (id, depth) => { const q = rectOf(sizeOf(id), spots[id]), k = q.hd + depth / 2; return rectOf([sizeOf(id)[0], depth], [q.x + q.s * k, q.z + q.c * k, spots[id][2]]); };
   const see = (area, text, skip) => { for (const id of SOLID) if (id !== skip && spots[id] && hit(rectOf(sizeOf(id), spots[id]), area)) out.push({ ids: skip ? [id, skip] : [id], text }); };
   see(zone(0, DOOR.x2, ROOM.L - leaf - 0.03, ROOM.L), 'The room door cannot open fully.');
-  see(zone(WIN.x1, WIN.x2, 0, 0.3), 'This is closer than 30 cm to the radiator, which blocks the heat.');
+  see(zone(RADIATOR.x1, RADIATOR.x2, 0, RADIATOR.clear), `This is closer than ${Math.round(RADIATOR.clear * 100)} cm to the radiator, which blocks the heat.`);
   if (spots.white) see(front('white', sizeOf('white')[0] / 2), 'The tall wardrobe doors cannot open fully.', 'white'); // two doors, each half as wide
   if (spots.fridge) see(front('fridge', sizeOf('fridge')[0]), 'The fridge door cannot open fully.', 'fridge');
   return out;
