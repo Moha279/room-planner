@@ -4,6 +4,7 @@ data/
 # Dependencies and generated code maps
 **/node_modules/
 **/graphify-out/
+.claude/session-summaries/
 
 # Logs, OS metadata, and editor noise
 *.log
